@@ -1,0 +1,17 @@
+Most Solana backtests lie. Not on purpose. They only look at tokens that are still alive.
+
+Every token that rugged, died, or was abandoned quietly disappears from the sample. So any strategy tested on the survivors looks better than it really was.
+
+We built a backtester that refuses to do that. We captured one thousand and fourteen Solana pools at birth, the moment they launched, and froze the list, so dead pools cannot quietly drop out later. Then we pulled their full price history with the CoinGecko API: five-minute candles for the first forty-eight hours, and daily candles for their whole life.
+
+Then we ran five simple strategies. Buy at creation and hold a day. Sell at plus fifty percent. Stop out at minus twenty-five percent. Hold two days. Hold seven days. And we ran every strategy twice: once on the full cohort, dead pools included, and once on the survivors only.
+
+Here is what the honest numbers say. The typical trade loses in every strategy. The median return is minus two point six percent, exactly the cost of trading. Only eight to twelve percent of trades win.
+
+The big positive averages you see in most backtests? They are a mirage. The hold-for-a-day strategy averages plus one thousand two hundred and forty percent, but ninety-nine percent of that is a single trade. Without it, the average is plus eight percent, or minus thirty-eight on the conservative count. One trade printed a fifteen-thousand-percent gain on forty-two cents of volume.
+
+And the survivorship bias itself? Dropping the dead pools inflates the average by three hundred and four percentage points. That is the size of the lie most backtests tell.
+
+We also report the honest limits. This is a stated sample, not a full census. The oldest cohorts under-represent deaths. There is no historical liquidity data. This is a paper simulation, not a promise of profit.
+
+The code, the data, and the full results are public on GitHub. Data by CoinGecko.

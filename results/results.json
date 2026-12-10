@@ -1,0 +1,3549 @@
+{
+  "meta": {
+    "generated_by": "src/engine.py \u2014 pure functions over local frozen data; no API calls",
+    "observation_end_wat": "2026-12-10 22:51 WAT",
+    "observation_end_utc": "2026-12-10T21:51:00Z",
+    "cohort_file": "data/cohort.json",
+    "ohlcv_dir": "data/ohlcv/",
+    "n_pools": 1014,
+    "definitions": {
+      "survivor": "token_daily has a candle dated 2026-12-09 or 2026-12-10 with volume > 0; everything else is DEAD.",
+      "entry_price": "Close of the first 5-minute bucket with a real trade (volume > 0), on the 576-bucket grid starting at pool_created_at aligned to the 5-min grid; the bucket containing pool creation counts. A pool with no 5-min trade at all is unenterable.",
+      "exit_valuation": "Exit at the last traded close at or before the exit time. Variant (a) mark-to-last-trade values a position with no trade after entry at its entry price; variant (b) zero-recovery values it at 0.",
+      "costs": "0.3% fee per side + 1% slippage per side (buy x1.013, sell x0.987), applied identically to both cohort views. Gross and net returns reported.",
+      "position_sizing": "Equal weight, $100 notional per entered pool.",
+      "no_exit_trade": "No real (volume > 0) trade strictly after the entry bucket and at or before the exit time.",
+      "no_exec_exit": "No post-entry trade whose candle traded >= $100 (the executable-price screen); the position has no liquid exit.",
+      "mean_net_pct_ex_best": "Mean net return excluding the single best trade \u2014 shows how much of the mean is one trade.",
+      "best_trade_share_of_total_net_pct": "Share of the total net P&L contributed by the single best trade.",
+      "censored": "Scheduled exit time falls after the observation end; the position is exited at the last traded close observed before the observation end. Strategy 5 pools younger than 7 days exit at the observation end.",
+      "win_rate": "Share of entered positions with net return > 0.",
+      "bias_gap_pp": "Survivors-only mean return minus full-cohort mean return, in percentage points."
+    },
+    "five_min_expansion": {
+      "grid": "576 five-minute buckets starting at pool_created_at (aligned to the 5-min grid); missing buckets filled with the previous real close, volume 0.",
+      "pools_needing_expansion": 1014,
+      "total_filled_buckets": 579519,
+      "total_buckets": 584064,
+      "pools_with_real_candles_beyond_grid": 3,
+      "total_real_candles_beyond_grid": 3,
+      "note": "Zero-volume flat candles returned by the API inside the page are filler, not trades; real trade = volume > 0. Filled buckets carry the last real close, so scanning real candles gives identical entry/TP/SL/exit prices to scanning the expanded grid."
+    },
+    "data_quirks": [
+      "24,215 of 28,763 returned 5-min rows are zero-volume flat filler candles (open=high=low=close=previous close); only volume>0 rows are trades.",
+      "1,007 of 1,014 pools had their first real trade inside the 5-minute bucket containing pool creation; 7 pools first traded in a later bucket (median delay 0.07h, max 22.34h).",
+      "2 pools have a token_daily series starting the day before creation; their first eligible exit candle is still on/after the creation day.",
+      "2 pools have base token SOL (entry prices $57 and $72) \u2014 SOL-priced pools, not memecoins; kept in the cohort as sampled.",
+      "token_daily follows the most liquid pool; for a few tokens it ends earlier than the birth-pool daily series (e.g. RENT: token_daily stops 30 Nov, birth daily runs to 7 Dec). Strategy 5 uses token_daily as specified.",
+      "961 distinct base tokens across 1,014 pools: 31 tokens appear in 2-3 pools each (84 pools). Strategy 5 exit prices are per-token, so sibling pools of one token share an exit series while having different entries.",
+      "Dust prints set exit prices: Boepln's last trade printed $2.04 on $0.42 of volume (entry $0.0129, +15,295% net on paper); 0xTraction's last trade printed $2.29 on $5,353 of volume after trading at $0.0002-$0.0004, a 7,000x single-bucket jump that contradicts the token's own FDV at intake ($251,663, implying ~$0.00025). Single-trade means are dominated by these prints \u2014 see mean_net_pct_ex_best and best_trade_share_of_total_net_pct.",
+      "Several pools have dust entries: entry-bucket volume under $0.01 for 22 pools (e.g. DAO entry $2.58e-11 on $0.005 of volume, while its token_daily exit is $0.000207). The executable-price screen removes these."
+    ]
+  },
+  "cohort": {
+    "n_pools": 1014,
+    "survivors": 816,
+    "dead": 198,
+    "pct_dead": 19.53,
+    "pct_survivors": 80.47,
+    "survivor_by_age_band": {
+      "0-1h": {
+        "survivors": 116,
+        "total": 116,
+        "survivor_pct": 100.0
+      },
+      "1-2h": {
+        "survivors": 120,
+        "total": 120,
+        "survivor_pct": 100.0
+      },
+      "2-4h": {
+        "survivors": 119,
+        "total": 119,
+        "survivor_pct": 100.0
+      },
+      "4-8h": {
+        "survivors": 99,
+        "total": 99,
+        "survivor_pct": 100.0
+      },
+      "8-12h": {
+        "survivors": 80,
+        "total": 80,
+        "survivor_pct": 100.0
+      },
+      "12-24h": {
+        "survivors": 100,
+        "total": 100,
+        "survivor_pct": 100.0
+      },
+      "24-36h": {
+        "survivors": 60,
+        "total": 60,
+        "survivor_pct": 100.0
+      },
+      "36-48h": {
+        "survivors": 80,
+        "total": 80,
+        "survivor_pct": 100.0
+      },
+      "48-72h": {
+        "survivors": 24,
+        "total": 80,
+        "survivor_pct": 30.0
+      },
+      "72-96h": {
+        "survivors": 3,
+        "total": 40,
+        "survivor_pct": 7.5
+      },
+      "96-120h": {
+        "survivors": 5,
+        "total": 40,
+        "survivor_pct": 12.5
+      },
+      "120-168h": {
+        "survivors": 3,
+        "total": 40,
+        "survivor_pct": 7.5
+      },
+      "168-240h": {
+        "survivors": 1,
+        "total": 20,
+        "survivor_pct": 5.0
+      },
+      "240-336h": {
+        "survivors": 6,
+        "total": 20,
+        "survivor_pct": 30.0
+      }
+    },
+    "pools_aged_ge_48h": 240,
+    "survivors_among_ge_48h": 42,
+    "pct_dead_among_ge_48h": 82.5,
+    "pct_ever_traded_after_creation": 100.0,
+    "pct_traded_after_creation_bucket": 52.27,
+    "pct_only_creation_bucket_trade": 47.73,
+    "median_lifetime_hours": 0.0192,
+    "lifetime_distribution_counts": {
+      "last_trade_in_creation_bucket_only (lifetime <= 0h)": 473,
+      "0-1h": 344,
+      "1-24h": 136,
+      "24-48h": 23,
+      ">48h": 38
+    },
+    "unenterable_creation_bucket_rule": 0,
+    "unenterable_strict_rule": 483,
+    "entry_from_creation_bucket": 1007,
+    "entry_from_later_bucket": 7,
+    "median_real_5min_candles_per_pool": 2.0,
+    "zero_volume_filler_5min_candles": 24215,
+    "total_5min_rows": 28763
+  },
+  "strategies": {
+    "s1_hold_24h": {
+      "name": "Buy at creation, hold 24h, exit at close (5-min)",
+      "full": {
+        "mark_to_last_trade": {
+          "pools_entered": 1014,
+          "unenterable": 0,
+          "no_exit_count": 485,
+          "no_exit_share_pct": 47.83,
+          "no_exec_exit_count": 485,
+          "no_exec_exit_share_pct": 47.83,
+          "censored_count": 634,
+          "censored_share_pct": 62.52,
+          "win_rate_pct": 8.19,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 1275.53,
+          "mean_gross_pct_ex_best": 11.11,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 1240.22,
+          "mean_net_pct_ex_best": 8.26,
+          "best_trade_share_of_total_net_pct": 99.33,
+          "total_net_usd": 1257584.47,
+          "total_net_pct_of_capital": 1240.22,
+          "pct_lost_over_99_pct": 2.76,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+            "symbol": "\u202eMESNA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 1014,
+          "unenterable": 0,
+          "no_exit_count": 485,
+          "no_exit_share_pct": 47.83,
+          "no_exec_exit_count": 485,
+          "no_exec_exit_share_pct": 47.83,
+          "censored_count": 634,
+          "censored_share_pct": 62.52,
+          "win_rate_pct": 8.19,
+          "median_gross_pct": -99.22,
+          "mean_gross_pct": 1227.7,
+          "mean_gross_pct_ex_best": -36.77,
+          "median_net_pct": -99.24,
+          "mean_net_pct": 1193.62,
+          "mean_net_pct_ex_best": -38.39,
+          "best_trade_share_of_total_net_pct": 103.21,
+          "total_net_usd": 1210329.29,
+          "total_net_pct_of_capital": 1193.62,
+          "pct_lost_over_99_pct": 50.59,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "9PXdR5QSWjTbrzpHQT3RmaKvDfX4w9AdU9vA1XEe7Bi1",
+            "symbol": "SCAT",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      },
+      "survivors_only": {
+        "mark_to_last_trade": {
+          "pools_entered": 816,
+          "unenterable": 0,
+          "no_exit_count": 401,
+          "no_exit_share_pct": 49.14,
+          "no_exec_exit_count": 401,
+          "no_exec_exit_share_pct": 49.14,
+          "censored_count": 634,
+          "censored_share_pct": 77.7,
+          "win_rate_pct": 8.33,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 1587.64,
+          "mean_gross_pct_ex_best": 16.42,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 1544.32,
+          "mean_net_pct_ex_best": 13.43,
+          "best_trade_share_of_total_net_pct": 99.13,
+          "total_net_usd": 1260165.94,
+          "total_net_pct_of_capital": 1544.32,
+          "pct_lost_over_99_pct": 1.96,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+            "symbol": "\u202eMESNA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 816,
+          "unenterable": 0,
+          "no_exit_count": 401,
+          "no_exit_share_pct": 49.14,
+          "no_exec_exit_count": 401,
+          "no_exec_exit_share_pct": 49.14,
+          "censored_count": 634,
+          "censored_share_pct": 77.7,
+          "win_rate_pct": 8.33,
+          "median_gross_pct": -99.92,
+          "mean_gross_pct": 1538.49,
+          "mean_gross_pct_ex_best": -32.78,
+          "median_net_pct": -99.93,
+          "mean_net_pct": 1496.44,
+          "mean_net_pct_ex_best": -34.51,
+          "best_trade_share_of_total_net_pct": 102.3,
+          "total_net_usd": 1221095.16,
+          "total_net_pct_of_capital": 1496.44,
+          "pct_lost_over_99_pct": 51.1,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "9PXdR5QSWjTbrzpHQT3RmaKvDfX4w9AdU9vA1XEe7Bi1",
+            "symbol": "SCAT",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      },
+      "bias_gap_pp": {
+        "mark_to_last_trade": {
+          "mean_net_pp": 304.1,
+          "mean_gross_pp": 312.11
+        },
+        "zero_recovery": {
+          "mean_net_pp": 302.82,
+          "mean_gross_pp": 310.79
+        }
+      }
+    },
+    "s2_take_profit_50": {
+      "name": "Buy at creation, take-profit +50%, else hold 24h (5-min)",
+      "full": {
+        "mark_to_last_trade": {
+          "pools_entered": 1014,
+          "unenterable": 0,
+          "no_exit_count": 485,
+          "no_exit_share_pct": 47.83,
+          "no_exec_exit_count": 485,
+          "no_exec_exit_share_pct": 47.83,
+          "censored_count": 634,
+          "censored_share_pct": 62.52,
+          "win_rate_pct": 10.36,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 13.4,
+          "mean_gross_pct_ex_best": -2.08,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 10.49,
+          "mean_net_pct_ex_best": -4.6,
+          "best_trade_share_of_total_net_pct": 143.76,
+          "total_net_usd": 10639.7,
+          "total_net_pct_of_capital": 10.49,
+          "pct_lost_over_99_pct": 2.37,
+          "best_net_pct": 15295.39,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+            "symbol": "Boepln",
+            "net_pct": 15295.39,
+            "gross_pct": 15700.94
+          },
+          "worst_trade": {
+            "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+            "symbol": "\u202eMESNA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 1014,
+          "unenterable": 0,
+          "no_exit_count": 485,
+          "no_exit_share_pct": 47.83,
+          "no_exec_exit_count": 485,
+          "no_exec_exit_share_pct": 47.83,
+          "censored_count": 634,
+          "censored_share_pct": 62.52,
+          "win_rate_pct": 10.36,
+          "median_gross_pct": -99.04,
+          "mean_gross_pct": -34.43,
+          "mean_gross_pct_ex_best": -49.96,
+          "median_net_pct": -99.07,
+          "mean_net_pct": -36.11,
+          "mean_net_pct_ex_best": -51.24,
+          "best_trade_share_of_total_net_pct": -41.77,
+          "total_net_usd": -36615.48,
+          "total_net_pct_of_capital": -36.11,
+          "pct_lost_over_99_pct": 50.2,
+          "best_net_pct": 15295.39,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+            "symbol": "Boepln",
+            "net_pct": 15295.39,
+            "gross_pct": 15700.94
+          },
+          "worst_trade": {
+            "pool": "9PXdR5QSWjTbrzpHQT3RmaKvDfX4w9AdU9vA1XEe7Bi1",
+            "symbol": "SCAT",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      },
+      "survivors_only": {
+        "mark_to_last_trade": {
+          "pools_entered": 816,
+          "unenterable": 0,
+          "no_exit_count": 401,
+          "no_exit_share_pct": 49.14,
+          "no_exec_exit_count": 401,
+          "no_exec_exit_share_pct": 49.14,
+          "censored_count": 634,
+          "censored_share_pct": 77.7,
+          "win_rate_pct": 10.54,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 18.15,
+          "mean_gross_pct_ex_best": -1.09,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 15.12,
+          "mean_net_pct_ex_best": -3.63,
+          "best_trade_share_of_total_net_pct": 123.98,
+          "total_net_usd": 12336.51,
+          "total_net_pct_of_capital": 15.12,
+          "pct_lost_over_99_pct": 1.72,
+          "best_net_pct": 15295.39,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+            "symbol": "Boepln",
+            "net_pct": 15295.39,
+            "gross_pct": 15700.94
+          },
+          "worst_trade": {
+            "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+            "symbol": "\u202eMESNA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 816,
+          "unenterable": 0,
+          "no_exit_count": 401,
+          "no_exit_share_pct": 49.14,
+          "no_exec_exit_count": 401,
+          "no_exec_exit_share_pct": 49.14,
+          "censored_count": 634,
+          "censored_share_pct": 77.7,
+          "win_rate_pct": 10.54,
+          "median_gross_pct": -99.73,
+          "mean_gross_pct": -30.99,
+          "mean_gross_pct_ex_best": -50.29,
+          "median_net_pct": -99.74,
+          "mean_net_pct": -32.76,
+          "mean_net_pct_ex_best": -51.57,
+          "best_trade_share_of_total_net_pct": -57.21,
+          "total_net_usd": -26734.27,
+          "total_net_pct_of_capital": -32.76,
+          "pct_lost_over_99_pct": 50.86,
+          "best_net_pct": 15295.39,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+            "symbol": "Boepln",
+            "net_pct": 15295.39,
+            "gross_pct": 15700.94
+          },
+          "worst_trade": {
+            "pool": "9PXdR5QSWjTbrzpHQT3RmaKvDfX4w9AdU9vA1XEe7Bi1",
+            "symbol": "SCAT",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      },
+      "bias_gap_pp": {
+        "mark_to_last_trade": {
+          "mean_net_pp": 4.63,
+          "mean_gross_pp": 4.75
+        },
+        "zero_recovery": {
+          "mean_net_pp": 3.35,
+          "mean_gross_pp": 3.44
+        }
+      }
+    },
+    "s3_stop_loss_25": {
+      "name": "Buy at creation, stop-loss -25%, else hold 24h (5-min)",
+      "full": {
+        "mark_to_last_trade": {
+          "pools_entered": 1014,
+          "unenterable": 0,
+          "no_exit_count": 485,
+          "no_exit_share_pct": 47.83,
+          "no_exec_exit_count": 485,
+          "no_exec_exit_share_pct": 47.83,
+          "censored_count": 634,
+          "censored_share_pct": 62.52,
+          "win_rate_pct": 8.19,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 1276.19,
+          "mean_gross_pct_ex_best": 11.77,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 1240.87,
+          "mean_net_pct_ex_best": 8.91,
+          "best_trade_share_of_total_net_pct": 99.28,
+          "total_net_usd": 1258240.13,
+          "total_net_pct_of_capital": 1240.87,
+          "pct_lost_over_99_pct": 2.47,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "38Xzs8cX9xBq3qwk5neSHBUKYKS6gxYZA4Aa3QRAaa9P",
+            "symbol": "Gold",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 1014,
+          "unenterable": 0,
+          "no_exit_count": 485,
+          "no_exit_share_pct": 47.83,
+          "no_exec_exit_count": 485,
+          "no_exec_exit_share_pct": 47.83,
+          "censored_count": 634,
+          "censored_share_pct": 62.52,
+          "win_rate_pct": 8.19,
+          "median_gross_pct": -99.17,
+          "mean_gross_pct": 1228.36,
+          "mean_gross_pct_ex_best": -36.1,
+          "median_net_pct": -99.19,
+          "mean_net_pct": 1194.27,
+          "mean_net_pct_ex_best": -37.74,
+          "best_trade_share_of_total_net_pct": 103.16,
+          "total_net_usd": 1210984.94,
+          "total_net_pct_of_capital": 1194.27,
+          "pct_lost_over_99_pct": 50.3,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "9PXdR5QSWjTbrzpHQT3RmaKvDfX4w9AdU9vA1XEe7Bi1",
+            "symbol": "SCAT",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      },
+      "survivors_only": {
+        "mark_to_last_trade": {
+          "pools_entered": 816,
+          "unenterable": 0,
+          "no_exit_count": 401,
+          "no_exit_share_pct": 49.14,
+          "no_exec_exit_count": 401,
+          "no_exec_exit_share_pct": 49.14,
+          "censored_count": 634,
+          "censored_share_pct": 77.7,
+          "win_rate_pct": 8.33,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 1588.32,
+          "mean_gross_pct_ex_best": 17.1,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 1544.99,
+          "mean_net_pct_ex_best": 14.1,
+          "best_trade_share_of_total_net_pct": 99.09,
+          "total_net_usd": 1260709.21,
+          "total_net_pct_of_capital": 1544.99,
+          "pct_lost_over_99_pct": 2.08,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "38Xzs8cX9xBq3qwk5neSHBUKYKS6gxYZA4Aa3QRAaa9P",
+            "symbol": "Gold",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 816,
+          "unenterable": 0,
+          "no_exit_count": 401,
+          "no_exit_share_pct": 49.14,
+          "no_exec_exit_count": 401,
+          "no_exec_exit_share_pct": 49.14,
+          "censored_count": 634,
+          "censored_share_pct": 77.7,
+          "win_rate_pct": 8.33,
+          "median_gross_pct": -99.98,
+          "mean_gross_pct": 1539.18,
+          "mean_gross_pct_ex_best": -32.1,
+          "median_net_pct": -99.98,
+          "mean_net_pct": 1497.11,
+          "mean_net_pct_ex_best": -33.84,
+          "best_trade_share_of_total_net_pct": 102.26,
+          "total_net_usd": 1221638.43,
+          "total_net_pct_of_capital": 1497.11,
+          "pct_lost_over_99_pct": 51.23,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "9PXdR5QSWjTbrzpHQT3RmaKvDfX4w9AdU9vA1XEe7Bi1",
+            "symbol": "SCAT",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      },
+      "bias_gap_pp": {
+        "mark_to_last_trade": {
+          "mean_net_pp": 304.12,
+          "mean_gross_pp": 312.13
+        },
+        "zero_recovery": {
+          "mean_net_pp": 302.84,
+          "mean_gross_pp": 310.82
+        }
+      }
+    },
+    "s4_hold_48h": {
+      "name": "Buy at creation, hold 48h, exit at close (5-min)",
+      "full": {
+        "mark_to_last_trade": {
+          "pools_entered": 1014,
+          "unenterable": 0,
+          "no_exit_count": 485,
+          "no_exit_share_pct": 47.83,
+          "no_exec_exit_count": 485,
+          "no_exec_exit_share_pct": 47.83,
+          "censored_count": 774,
+          "censored_share_pct": 76.33,
+          "win_rate_pct": 8.19,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 1276.95,
+          "mean_gross_pct_ex_best": 12.53,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 1241.61,
+          "mean_net_pct_ex_best": 9.64,
+          "best_trade_share_of_total_net_pct": 99.22,
+          "total_net_usd": 1258988.89,
+          "total_net_pct_of_capital": 1241.61,
+          "pct_lost_over_99_pct": 2.96,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+            "symbol": "\u202eMESNA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 1014,
+          "unenterable": 0,
+          "no_exit_count": 485,
+          "no_exit_share_pct": 47.83,
+          "no_exec_exit_count": 485,
+          "no_exec_exit_share_pct": 47.83,
+          "censored_count": 774,
+          "censored_share_pct": 76.33,
+          "win_rate_pct": 8.19,
+          "median_gross_pct": -99.32,
+          "mean_gross_pct": 1229.12,
+          "mean_gross_pct_ex_best": -35.35,
+          "median_net_pct": -99.34,
+          "mean_net_pct": 1195.0,
+          "mean_net_pct_ex_best": -37.0,
+          "best_trade_share_of_total_net_pct": 103.09,
+          "total_net_usd": 1211733.7,
+          "total_net_pct_of_capital": 1195.0,
+          "pct_lost_over_99_pct": 50.79,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "9PXdR5QSWjTbrzpHQT3RmaKvDfX4w9AdU9vA1XEe7Bi1",
+            "symbol": "SCAT",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      },
+      "survivors_only": {
+        "mark_to_last_trade": {
+          "pools_entered": 816,
+          "unenterable": 0,
+          "no_exit_count": 401,
+          "no_exit_share_pct": 49.14,
+          "no_exec_exit_count": 401,
+          "no_exec_exit_share_pct": 49.14,
+          "censored_count": 774,
+          "censored_share_pct": 94.85,
+          "win_rate_pct": 8.33,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 1589.46,
+          "mean_gross_pct_ex_best": 18.25,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 1546.1,
+          "mean_net_pct_ex_best": 15.21,
+          "best_trade_share_of_total_net_pct": 99.02,
+          "total_net_usd": 1261617.28,
+          "total_net_pct_of_capital": 1546.1,
+          "pct_lost_over_99_pct": 2.21,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+            "symbol": "\u202eMESNA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 816,
+          "unenterable": 0,
+          "no_exit_count": 401,
+          "no_exit_share_pct": 49.14,
+          "no_exec_exit_count": 401,
+          "no_exec_exit_share_pct": 49.14,
+          "censored_count": 774,
+          "censored_share_pct": 94.85,
+          "win_rate_pct": 8.33,
+          "median_gross_pct": -99.97,
+          "mean_gross_pct": 1540.32,
+          "mean_gross_pct_ex_best": -30.96,
+          "median_net_pct": -99.98,
+          "mean_net_pct": 1498.22,
+          "mean_net_pct_ex_best": -32.73,
+          "best_trade_share_of_total_net_pct": 102.18,
+          "total_net_usd": 1222546.5,
+          "total_net_pct_of_capital": 1498.22,
+          "pct_lost_over_99_pct": 51.35,
+          "best_net_pct": 1249219.33,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+            "symbol": "0xTraction",
+            "net_pct": 1249219.33,
+            "gross_pct": 1282129.47
+          },
+          "worst_trade": {
+            "pool": "9PXdR5QSWjTbrzpHQT3RmaKvDfX4w9AdU9vA1XEe7Bi1",
+            "symbol": "SCAT",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      },
+      "bias_gap_pp": {
+        "mark_to_last_trade": {
+          "mean_net_pp": 304.49,
+          "mean_gross_pp": 312.51
+        },
+        "zero_recovery": {
+          "mean_net_pp": 303.22,
+          "mean_gross_pp": 311.2
+        }
+      }
+    },
+    "s5_hold_7d": {
+      "name": "Buy at creation, hold 7 days, exit at close (token daily)",
+      "full": {
+        "mark_to_last_trade": {
+          "pools_entered": 1014,
+          "unenterable": 0,
+          "no_exit_count": 0,
+          "no_exit_share_pct": 0.0,
+          "no_exec_exit_count": 0,
+          "no_exec_exit_share_pct": 0.0,
+          "censored_count": 974,
+          "censored_share_pct": 96.06,
+          "win_rate_pct": 11.74,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 1499678132.91,
+          "mean_gross_pct_ex_best": 3394649.31,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 1461186885.07,
+          "mean_net_pct_ex_best": 3307518.52,
+          "best_trade_share_of_total_net_pct": 99.77,
+          "total_net_usd": 1481643501464.05,
+          "total_net_pct_of_capital": 1461186885.07,
+          "pct_lost_over_99_pct": 2.86,
+          "best_net_pct": 1478292985198.91,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "DUh5r6sdcPADwSmtcFjGD6EvNwRkYjrZtMbBFPid7GUa",
+            "symbol": "0xTraction",
+            "net_pct": 1478292985198.91,
+            "gross_pct": 1517234847020.36
+          },
+          "worst_trade": {
+            "pool": "13GJpFhWWbpNWmUJ4YCWNfHNSWcdjvmzqRmZ7835o2Pg",
+            "symbol": "CLOWNFLA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 1014,
+          "unenterable": 0,
+          "no_exit_count": 0,
+          "no_exit_share_pct": 0.0,
+          "no_exec_exit_count": 0,
+          "no_exec_exit_share_pct": 0.0,
+          "censored_count": 974,
+          "censored_share_pct": 96.06,
+          "win_rate_pct": 11.74,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 1499678132.91,
+          "mean_gross_pct_ex_best": 3394649.31,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 1461186885.07,
+          "mean_net_pct_ex_best": 3307518.52,
+          "best_trade_share_of_total_net_pct": 99.77,
+          "total_net_usd": 1481643501464.05,
+          "total_net_pct_of_capital": 1461186885.07,
+          "pct_lost_over_99_pct": 2.86,
+          "best_net_pct": 1478292985198.91,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "DUh5r6sdcPADwSmtcFjGD6EvNwRkYjrZtMbBFPid7GUa",
+            "symbol": "0xTraction",
+            "net_pct": 1478292985198.91,
+            "gross_pct": 1517234847020.36
+          },
+          "worst_trade": {
+            "pool": "13GJpFhWWbpNWmUJ4YCWNfHNSWcdjvmzqRmZ7835o2Pg",
+            "symbol": "CLOWNFLA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      },
+      "survivors_only": {
+        "mark_to_last_trade": {
+          "pools_entered": 816,
+          "unenterable": 0,
+          "no_exit_count": 0,
+          "no_exit_share_pct": 0.0,
+          "no_exec_exit_count": 0,
+          "no_exec_exit_share_pct": 0.0,
+          "censored_count": 809,
+          "censored_share_pct": 99.14,
+          "win_rate_pct": 12.5,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 1862586787.37,
+          "mean_gross_pct_ex_best": 3234320.82,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 1814781003.49,
+          "mean_net_pct_ex_best": 3151305.09,
+          "best_trade_share_of_total_net_pct": 99.83,
+          "total_net_usd": 1480861298844.98,
+          "total_net_pct_of_capital": 1814781003.49,
+          "pct_lost_over_99_pct": 2.45,
+          "best_net_pct": 1478292985198.91,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "DUh5r6sdcPADwSmtcFjGD6EvNwRkYjrZtMbBFPid7GUa",
+            "symbol": "0xTraction",
+            "net_pct": 1478292985198.91,
+            "gross_pct": 1517234847020.36
+          },
+          "worst_trade": {
+            "pool": "13GJpFhWWbpNWmUJ4YCWNfHNSWcdjvmzqRmZ7835o2Pg",
+            "symbol": "CLOWNFLA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 816,
+          "unenterable": 0,
+          "no_exit_count": 0,
+          "no_exit_share_pct": 0.0,
+          "no_exec_exit_count": 0,
+          "no_exec_exit_share_pct": 0.0,
+          "censored_count": 809,
+          "censored_share_pct": 99.14,
+          "win_rate_pct": 12.5,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 1862586787.37,
+          "mean_gross_pct_ex_best": 3234320.82,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 1814781003.49,
+          "mean_net_pct_ex_best": 3151305.09,
+          "best_trade_share_of_total_net_pct": 99.83,
+          "total_net_usd": 1480861298844.98,
+          "total_net_pct_of_capital": 1814781003.49,
+          "pct_lost_over_99_pct": 2.45,
+          "best_net_pct": 1478292985198.91,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "DUh5r6sdcPADwSmtcFjGD6EvNwRkYjrZtMbBFPid7GUa",
+            "symbol": "0xTraction",
+            "net_pct": 1478292985198.91,
+            "gross_pct": 1517234847020.36
+          },
+          "worst_trade": {
+            "pool": "13GJpFhWWbpNWmUJ4YCWNfHNSWcdjvmzqRmZ7835o2Pg",
+            "symbol": "CLOWNFLA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      },
+      "bias_gap_pp": {
+        "mark_to_last_trade": {
+          "mean_net_pp": 353594118.42,
+          "mean_gross_pp": 362908654.46
+        },
+        "zero_recovery": {
+          "mean_net_pp": 353594118.42,
+          "mean_gross_pp": 362908654.46
+        }
+      }
+    }
+  },
+  "fully_observed_subset": {
+    "s1_hold_24h": {
+      "full": {
+        "mark_to_last_trade": {
+          "pools_entered": 380,
+          "no_exit_count": 164,
+          "no_exit_share_pct": 43.16,
+          "no_exec_exit_count": 164,
+          "no_exec_exit_share_pct": 43.16,
+          "censored_count": 0,
+          "censored_share_pct": 0.0,
+          "win_rate_pct": 8.95,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 34.36,
+          "mean_gross_pct_ex_best": -6.97,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 30.91,
+          "mean_net_pct_ex_best": -9.36,
+          "best_trade_share_of_total_net_pct": 130.2,
+          "total_net_usd": 11747.32,
+          "total_net_pct_of_capital": 30.91,
+          "pct_lost_over_99_pct": 4.21,
+          "best_net_pct": 15295.39,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+            "symbol": "Boepln",
+            "net_pct": 15295.39,
+            "gross_pct": 15700.94
+          },
+          "worst_trade": {
+            "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+            "symbol": "\u202eMESNA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 380,
+          "no_exit_count": 164,
+          "no_exit_share_pct": 43.16,
+          "no_exec_exit_count": 164,
+          "no_exec_exit_share_pct": 43.16,
+          "censored_count": 0,
+          "censored_share_pct": 0.0,
+          "win_rate_pct": 8.95,
+          "median_gross_pct": -95.59,
+          "mean_gross_pct": -8.8,
+          "mean_gross_pct_ex_best": -50.25,
+          "median_net_pct": -95.71,
+          "mean_net_pct": -11.14,
+          "mean_net_pct_ex_best": -51.52,
+          "best_trade_share_of_total_net_pct": -361.44,
+          "total_net_usd": -4231.75,
+          "total_net_pct_of_capital": -11.14,
+          "pct_lost_over_99_pct": 47.37,
+          "best_net_pct": 15295.39,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+            "symbol": "Boepln",
+            "net_pct": 15295.39,
+            "gross_pct": 15700.94
+          },
+          "worst_trade": {
+            "pool": "H2ph6LjVtZBsgcyEvJo5ubDCGcJF8eTxBhN5yC9FwF3w",
+            "symbol": "ELF",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      }
+    },
+    "s2_take_profit_50": {
+      "full": {
+        "mark_to_last_trade": {
+          "pools_entered": 380,
+          "no_exit_count": 164,
+          "no_exit_share_pct": 43.16,
+          "no_exec_exit_count": 164,
+          "no_exec_exit_share_pct": 43.16,
+          "censored_count": 0,
+          "censored_share_pct": 0.0,
+          "win_rate_pct": 11.84,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 39.98,
+          "mean_gross_pct_ex_best": -1.34,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 36.39,
+          "mean_net_pct_ex_best": -3.87,
+          "best_trade_share_of_total_net_pct": 110.61,
+          "total_net_usd": 13827.74,
+          "total_net_pct_of_capital": 36.39,
+          "pct_lost_over_99_pct": 3.42,
+          "best_net_pct": 15295.39,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+            "symbol": "Boepln",
+            "net_pct": 15295.39,
+            "gross_pct": 15700.94
+          },
+          "worst_trade": {
+            "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+            "symbol": "\u202eMESNA",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 380,
+          "no_exit_count": 164,
+          "no_exit_share_pct": 43.16,
+          "no_exec_exit_count": 164,
+          "no_exec_exit_share_pct": 43.16,
+          "censored_count": 0,
+          "censored_share_pct": 0.0,
+          "win_rate_pct": 11.84,
+          "median_gross_pct": -91.68,
+          "mean_gross_pct": -3.18,
+          "mean_gross_pct_ex_best": -44.61,
+          "median_net_pct": -91.9,
+          "mean_net_pct": -5.66,
+          "mean_net_pct_ex_best": -46.03,
+          "best_trade_share_of_total_net_pct": -710.97,
+          "total_net_usd": -2151.34,
+          "total_net_pct_of_capital": -5.66,
+          "pct_lost_over_99_pct": 46.58,
+          "best_net_pct": 15295.39,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+            "symbol": "Boepln",
+            "net_pct": 15295.39,
+            "gross_pct": 15700.94
+          },
+          "worst_trade": {
+            "pool": "H2ph6LjVtZBsgcyEvJo5ubDCGcJF8eTxBhN5yC9FwF3w",
+            "symbol": "ELF",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      }
+    },
+    "s3_stop_loss_25": {
+      "full": {
+        "mark_to_last_trade": {
+          "pools_entered": 380,
+          "no_exit_count": 164,
+          "no_exit_share_pct": 43.16,
+          "no_exec_exit_count": 164,
+          "no_exec_exit_share_pct": 43.16,
+          "censored_count": 0,
+          "censored_share_pct": 0.0,
+          "win_rate_pct": 8.95,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": 35.19,
+          "mean_gross_pct_ex_best": -6.15,
+          "median_net_pct": -2.57,
+          "mean_net_pct": 31.72,
+          "mean_net_pct_ex_best": -8.56,
+          "best_trade_share_of_total_net_pct": 126.91,
+          "total_net_usd": 12052.52,
+          "total_net_pct_of_capital": 31.72,
+          "pct_lost_over_99_pct": 3.42,
+          "best_net_pct": 15295.39,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+            "symbol": "Boepln",
+            "net_pct": 15295.39,
+            "gross_pct": 15700.94
+          },
+          "worst_trade": {
+            "pool": "38Xzs8cX9xBq3qwk5neSHBUKYKS6gxYZA4Aa3QRAaa9P",
+            "symbol": "Gold",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 380,
+          "no_exit_count": 164,
+          "no_exit_share_pct": 43.16,
+          "no_exec_exit_count": 164,
+          "no_exec_exit_share_pct": 43.16,
+          "censored_count": 0,
+          "censored_share_pct": 0.0,
+          "win_rate_pct": 8.95,
+          "median_gross_pct": -94.82,
+          "mean_gross_pct": -7.97,
+          "mean_gross_pct_ex_best": -49.42,
+          "median_net_pct": -94.95,
+          "mean_net_pct": -10.33,
+          "mean_net_pct_ex_best": -50.72,
+          "best_trade_share_of_total_net_pct": -389.54,
+          "total_net_usd": -3926.55,
+          "total_net_pct_of_capital": -10.33,
+          "pct_lost_over_99_pct": 46.58,
+          "best_net_pct": 15295.39,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+            "symbol": "Boepln",
+            "net_pct": 15295.39,
+            "gross_pct": 15700.94
+          },
+          "worst_trade": {
+            "pool": "H2ph6LjVtZBsgcyEvJo5ubDCGcJF8eTxBhN5yC9FwF3w",
+            "symbol": "ELF",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      }
+    },
+    "s4_hold_48h": {
+      "full": {
+        "mark_to_last_trade": {
+          "pools_entered": 240,
+          "no_exit_count": 88,
+          "no_exit_share_pct": 36.67,
+          "no_exec_exit_count": 88,
+          "no_exec_exit_share_pct": 36.67,
+          "censored_count": 0,
+          "censored_share_pct": 0.0,
+          "win_rate_pct": 9.17,
+          "median_gross_pct": 0.0,
+          "mean_gross_pct": -10.65,
+          "mean_gross_pct_ex_best": -14.97,
+          "median_net_pct": -2.57,
+          "mean_net_pct": -12.94,
+          "mean_net_pct_ex_best": -17.16,
+          "best_trade_share_of_total_net_pct": -32.02,
+          "total_net_usd": -3105.64,
+          "total_net_pct_of_capital": -12.94,
+          "pct_lost_over_99_pct": 5.83,
+          "best_net_pct": 994.45,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+            "symbol": "NO DEAL",
+            "net_pct": 994.45,
+            "gross_pct": 1023.28
+          },
+          "worst_trade": {
+            "pool": "gTtRPnGouJVc5ZtiNMGajkHGfseT1RQnmsX6t33FYKT",
+            "symbol": "MINAJ",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 240,
+          "no_exit_count": 88,
+          "no_exit_share_pct": 36.67,
+          "no_exec_exit_count": 88,
+          "no_exec_exit_share_pct": 36.67,
+          "censored_count": 0,
+          "censored_share_pct": 0.0,
+          "win_rate_pct": 9.17,
+          "median_gross_pct": -84.07,
+          "mean_gross_pct": -47.31,
+          "mean_gross_pct_ex_best": -51.79,
+          "median_net_pct": -84.48,
+          "mean_net_pct": -48.67,
+          "mean_net_pct_ex_best": -53.03,
+          "best_trade_share_of_total_net_pct": -8.51,
+          "total_net_usd": -11679.78,
+          "total_net_pct_of_capital": -48.67,
+          "pct_lost_over_99_pct": 42.5,
+          "best_net_pct": 994.45,
+          "worst_net_pct": -100.0,
+          "best_trade": {
+            "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+            "symbol": "NO DEAL",
+            "net_pct": 994.45,
+            "gross_pct": 1023.28
+          },
+          "worst_trade": {
+            "pool": "FhAWdsM4BMETsG9kGRUHQL4FW9PkNzpqaJCPzkWX48q1",
+            "symbol": "Q-COCK",
+            "net_pct": -100.0,
+            "gross_pct": -100.0
+          }
+        }
+      }
+    },
+    "s5_hold_7d": {
+      "full": {
+        "mark_to_last_trade": {
+          "pools_entered": 40,
+          "no_exit_count": 0,
+          "no_exit_share_pct": 0.0,
+          "no_exec_exit_count": 0,
+          "no_exec_exit_share_pct": 0.0,
+          "censored_count": 0,
+          "censored_share_pct": 0.0,
+          "win_rate_pct": 5.0,
+          "median_gross_pct": -9.95,
+          "mean_gross_pct": 21360.24,
+          "mean_gross_pct_ex_best": -25.39,
+          "median_net_pct": -12.26,
+          "mean_net_pct": 20809.43,
+          "mean_net_pct_ex_best": -27.31,
+          "best_trade_share_of_total_net_pct": 100.13,
+          "total_net_usd": 832377.19,
+          "total_net_pct_of_capital": 20809.43,
+          "pct_lost_over_99_pct": 5.0,
+          "best_net_pct": 833442.16,
+          "worst_net_pct": -99.89,
+          "best_trade": {
+            "pool": "EJ4a3Ye5y4DVy9XsrP3MduQw7iiZBd8dTT7ZuQm7z4Xk",
+            "symbol": ".",
+            "net_pct": 833442.16,
+            "gross_pct": 855399.7
+          },
+          "worst_trade": {
+            "pool": "8PWqAWo2KonSYp9V6CSM6j7N2RyiiaQjcFFGipgDD4Bi",
+            "symbol": "TATO9000",
+            "net_pct": -99.89,
+            "gross_pct": -99.88
+          }
+        },
+        "zero_recovery": {
+          "pools_entered": 40,
+          "no_exit_count": 0,
+          "no_exit_share_pct": 0.0,
+          "no_exec_exit_count": 0,
+          "no_exec_exit_share_pct": 0.0,
+          "censored_count": 0,
+          "censored_share_pct": 0.0,
+          "win_rate_pct": 5.0,
+          "median_gross_pct": -9.95,
+          "mean_gross_pct": 21360.24,
+          "mean_gross_pct_ex_best": -25.39,
+          "median_net_pct": -12.26,
+          "mean_net_pct": 20809.43,
+          "mean_net_pct_ex_best": -27.31,
+          "best_trade_share_of_total_net_pct": 100.13,
+          "total_net_usd": 832377.19,
+          "total_net_pct_of_capital": 20809.43,
+          "pct_lost_over_99_pct": 5.0,
+          "best_net_pct": 833442.16,
+          "worst_net_pct": -99.89,
+          "best_trade": {
+            "pool": "EJ4a3Ye5y4DVy9XsrP3MduQw7iiZBd8dTT7ZuQm7z4Xk",
+            "symbol": ".",
+            "net_pct": 833442.16,
+            "gross_pct": 855399.7
+          },
+          "worst_trade": {
+            "pool": "8PWqAWo2KonSYp9V6CSM6j7N2RyiiaQjcFFGipgDD4Bi",
+            "symbol": "TATO9000",
+            "net_pct": -99.89,
+            "gross_pct": -99.88
+          }
+        }
+      }
+    }
+  },
+  "sensitivities": {
+    "executable_prices_min_candle_volume_usd_100": {
+      "note": "Only candles with USD volume >= $100 (the position size) count as executable prices. Entry = first such candle (creation bucket onward); a pool with none is 'uninvestable at entry' (counted in 'unenterable'). Exit variant (a) still marks to the last traded close (any volume); variant (b) uses the last traded close only if that exit candle traded >= $100, else 0. TP/SL triggers only on >= $100 candles. This is the tradeable version of the strategies; the primary table follows the task specification exactly (any volume > 0 counts).",
+      "strategies": {
+        "s1_hold_24h": {
+          "name": "Buy at creation, hold 24h, exit at close (5-min)",
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 698,
+              "unenterable": 316,
+              "no_exit_count": 314,
+              "no_exit_share_pct": 44.99,
+              "no_exec_exit_count": 591,
+              "no_exec_exit_share_pct": 84.67,
+              "censored_count": 423,
+              "censored_share_pct": 60.6,
+              "win_rate_pct": 9.17,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 1853.43,
+              "mean_gross_pct_ex_best": 16.59,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 1803.29,
+              "mean_net_pct_ex_best": 13.6,
+              "best_trade_share_of_total_net_pct": 99.25,
+              "total_net_usd": 1258699.79,
+              "total_net_pct_of_capital": 1803.29,
+              "pct_lost_over_99_pct": 3.58,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 698,
+              "unenterable": 316,
+              "no_exit_count": 314,
+              "no_exit_share_pct": 44.99,
+              "no_exec_exit_count": 591,
+              "no_exec_exit_share_pct": 84.67,
+              "censored_count": 423,
+              "censored_share_pct": 60.6,
+              "win_rate_pct": 6.59,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": 1756.37,
+              "mean_gross_pct_ex_best": -80.6,
+              "median_net_pct": -100.0,
+              "mean_net_pct": 1708.73,
+              "mean_net_pct_ex_best": -81.1,
+              "best_trade_share_of_total_net_pct": 104.74,
+              "total_net_usd": 1192692.22,
+              "total_net_pct_of_capital": 1708.73,
+              "pct_lost_over_99_pct": 85.67,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "DZKMrHT673Ug2suYVY6XeCep587fi2gtoZoVacb6jRpN",
+                "symbol": "$SLJK",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "survivors_only": {
+            "mark_to_last_trade": {
+              "pools_entered": 555,
+              "unenterable": 261,
+              "no_exit_count": 260,
+              "no_exit_share_pct": 46.85,
+              "no_exec_exit_count": 474,
+              "no_exec_exit_share_pct": 85.41,
+              "censored_count": 423,
+              "censored_share_pct": 76.22,
+              "win_rate_pct": 9.37,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 2335.3,
+              "mean_gross_pct_ex_best": 25.21,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 2272.8,
+              "mean_net_pct_ex_best": 21.99,
+              "best_trade_share_of_total_net_pct": 99.03,
+              "total_net_usd": 1261403.46,
+              "total_net_pct_of_capital": 2272.8,
+              "pct_lost_over_99_pct": 2.34,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 555,
+              "unenterable": 261,
+              "no_exit_count": 260,
+              "no_exit_share_pct": 46.85,
+              "no_exec_exit_count": 474,
+              "no_exec_exit_share_pct": 85.41,
+              "censored_count": 423,
+              "censored_share_pct": 76.22,
+              "win_rate_pct": 6.67,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": 2230.18,
+              "mean_gross_pct_ex_best": -80.11,
+              "median_net_pct": -100.0,
+              "mean_net_pct": 2170.37,
+              "mean_net_pct_ex_best": -80.62,
+              "best_trade_share_of_total_net_pct": 103.71,
+              "total_net_usd": 1204556.36,
+              "total_net_pct_of_capital": 2170.37,
+              "pct_lost_over_99_pct": 86.31,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "DZKMrHT673Ug2suYVY6XeCep587fi2gtoZoVacb6jRpN",
+                "symbol": "$SLJK",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "bias_gap_pp": {
+            "mark_to_last_trade": {
+              "mean_net_pp": 469.51,
+              "mean_gross_pp": 481.87
+            },
+            "zero_recovery": {
+              "mean_net_pp": 461.64,
+              "mean_gross_pp": 473.81
+            }
+          }
+        },
+        "s2_take_profit_50": {
+          "name": "Buy at creation, take-profit +50%, else hold 24h (5-min)",
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 698,
+              "unenterable": 316,
+              "no_exit_count": 314,
+              "no_exit_share_pct": 44.99,
+              "no_exec_exit_count": 570,
+              "no_exec_exit_share_pct": 81.66,
+              "censored_count": 423,
+              "censored_share_pct": 60.6,
+              "win_rate_pct": 11.46,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 20.31,
+              "mean_gross_pct_ex_best": -2.19,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 17.22,
+              "mean_net_pct_ex_best": -4.7,
+              "best_trade_share_of_total_net_pct": 127.25,
+              "total_net_usd": 12020.28,
+              "total_net_pct_of_capital": 17.22,
+              "pct_lost_over_99_pct": 3.01,
+              "best_net_pct": 15295.39,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+                "symbol": "Boepln",
+                "net_pct": 15295.39,
+                "gross_pct": 15700.94
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 698,
+              "unenterable": 316,
+              "no_exit_count": 314,
+              "no_exit_share_pct": 44.99,
+              "no_exec_exit_count": 570,
+              "no_exec_exit_share_pct": 81.66,
+              "censored_count": 423,
+              "censored_share_pct": 60.6,
+              "win_rate_pct": 9.74,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": -74.92,
+              "mean_gross_pct_ex_best": -76.36,
+              "median_net_pct": -100.0,
+              "mean_net_pct": -75.57,
+              "mean_net_pct_ex_best": -76.97,
+              "best_trade_share_of_total_net_pct": -1.71,
+              "total_net_usd": -52744.77,
+              "total_net_pct_of_capital": -75.57,
+              "pct_lost_over_99_pct": 82.66,
+              "best_net_pct": 901.51,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+                "symbol": "NO DEAL",
+                "net_pct": 901.51,
+                "gross_pct": 927.89
+              },
+              "worst_trade": {
+                "pool": "DZKMrHT673Ug2suYVY6XeCep587fi2gtoZoVacb6jRpN",
+                "symbol": "$SLJK",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "survivors_only": {
+            "mark_to_last_trade": {
+              "pools_entered": 555,
+              "unenterable": 261,
+              "no_exit_count": 260,
+              "no_exit_share_pct": 46.85,
+              "no_exec_exit_count": 456,
+              "no_exec_exit_share_pct": 82.16,
+              "censored_count": 423,
+              "censored_share_pct": 76.22,
+              "win_rate_pct": 11.53,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 27.92,
+              "mean_gross_pct_ex_best": -0.37,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 24.64,
+              "mean_net_pct_ex_best": -2.92,
+              "best_trade_share_of_total_net_pct": 111.84,
+              "total_net_usd": 13675.79,
+              "total_net_pct_of_capital": 24.64,
+              "pct_lost_over_99_pct": 1.98,
+              "best_net_pct": 15295.39,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+                "symbol": "Boepln",
+                "net_pct": 15295.39,
+                "gross_pct": 15700.94
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 555,
+              "unenterable": 261,
+              "no_exit_count": 260,
+              "no_exit_share_pct": 46.85,
+              "no_exec_exit_count": 456,
+              "no_exec_exit_share_pct": 82.16,
+              "censored_count": 423,
+              "censored_share_pct": 76.22,
+              "win_rate_pct": 9.91,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": -74.92,
+              "mean_gross_pct_ex_best": -76.73,
+              "median_net_pct": -100.0,
+              "mean_net_pct": -75.56,
+              "mean_net_pct_ex_best": -77.32,
+              "best_trade_share_of_total_net_pct": -2.15,
+              "total_net_usd": -41935.53,
+              "total_net_pct_of_capital": -75.56,
+              "pct_lost_over_99_pct": 83.06,
+              "best_net_pct": 901.51,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+                "symbol": "NO DEAL",
+                "net_pct": 901.51,
+                "gross_pct": 927.89
+              },
+              "worst_trade": {
+                "pool": "DZKMrHT673Ug2suYVY6XeCep587fi2gtoZoVacb6jRpN",
+                "symbol": "$SLJK",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "bias_gap_pp": {
+            "mark_to_last_trade": {
+              "mean_net_pp": 7.42,
+              "mean_gross_pp": 7.61
+            },
+            "zero_recovery": {
+              "mean_net_pp": 0.01,
+              "mean_gross_pp": 0.0
+            }
+          }
+        },
+        "s3_stop_loss_25": {
+          "name": "Buy at creation, stop-loss -25%, else hold 24h (5-min)",
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 698,
+              "unenterable": 316,
+              "no_exit_count": 314,
+              "no_exit_share_pct": 44.99,
+              "no_exec_exit_count": 532,
+              "no_exec_exit_share_pct": 76.22,
+              "censored_count": 423,
+              "censored_share_pct": 60.6,
+              "win_rate_pct": 9.17,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 1854.01,
+              "mean_gross_pct_ex_best": 17.18,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 1803.86,
+              "mean_net_pct_ex_best": 14.17,
+              "best_trade_share_of_total_net_pct": 99.22,
+              "total_net_usd": 1259095.86,
+              "total_net_pct_of_capital": 1803.86,
+              "pct_lost_over_99_pct": 3.3,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "38Xzs8cX9xBq3qwk5neSHBUKYKS6gxYZA4Aa3QRAaa9P",
+                "symbol": "Gold",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 698,
+              "unenterable": 316,
+              "no_exit_count": 314,
+              "no_exit_share_pct": 44.99,
+              "no_exec_exit_count": 532,
+              "no_exec_exit_share_pct": 76.22,
+              "censored_count": 423,
+              "censored_share_pct": 60.6,
+              "win_rate_pct": 6.59,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": 1759.21,
+              "mean_gross_pct_ex_best": -77.76,
+              "median_net_pct": -100.0,
+              "mean_net_pct": 1711.49,
+              "mean_net_pct_ex_best": -78.33,
+              "best_trade_share_of_total_net_pct": 104.57,
+              "total_net_usd": 1194621.13,
+              "total_net_pct_of_capital": 1711.49,
+              "pct_lost_over_99_pct": 78.65,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "DZKMrHT673Ug2suYVY6XeCep587fi2gtoZoVacb6jRpN",
+                "symbol": "$SLJK",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "survivors_only": {
+            "mark_to_last_trade": {
+              "pools_entered": 555,
+              "unenterable": 261,
+              "no_exit_count": 260,
+              "no_exit_share_pct": 46.85,
+              "no_exec_exit_count": 429,
+              "no_exec_exit_share_pct": 77.3,
+              "censored_count": 423,
+              "censored_share_pct": 76.22,
+              "win_rate_pct": 9.37,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 2335.95,
+              "mean_gross_pct_ex_best": 25.85,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 2273.43,
+              "mean_net_pct_ex_best": 22.62,
+              "best_trade_share_of_total_net_pct": 99.01,
+              "total_net_usd": 1261752.71,
+              "total_net_pct_of_capital": 2273.43,
+              "pct_lost_over_99_pct": 2.52,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "38Xzs8cX9xBq3qwk5neSHBUKYKS6gxYZA4Aa3QRAaa9P",
+                "symbol": "Gold",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 555,
+              "unenterable": 261,
+              "no_exit_count": 260,
+              "no_exit_share_pct": 46.85,
+              "no_exec_exit_count": 429,
+              "no_exec_exit_share_pct": 77.3,
+              "censored_count": 423,
+              "censored_share_pct": 76.22,
+              "win_rate_pct": 6.67,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": 2233.29,
+              "mean_gross_pct_ex_best": -76.99,
+              "median_net_pct": -100.0,
+              "mean_net_pct": 2173.4,
+              "mean_net_pct_ex_best": -77.58,
+              "best_trade_share_of_total_net_pct": 103.56,
+              "total_net_usd": 1206239.4,
+              "total_net_pct_of_capital": 2173.4,
+              "pct_lost_over_99_pct": 79.28,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "DZKMrHT673Ug2suYVY6XeCep587fi2gtoZoVacb6jRpN",
+                "symbol": "$SLJK",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "bias_gap_pp": {
+            "mark_to_last_trade": {
+              "mean_net_pp": 469.57,
+              "mean_gross_pp": 481.94
+            },
+            "zero_recovery": {
+              "mean_net_pp": 461.91,
+              "mean_gross_pp": 474.08
+            }
+          }
+        },
+        "s4_hold_48h": {
+          "name": "Buy at creation, hold 48h, exit at close (5-min)",
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 698,
+              "unenterable": 316,
+              "no_exit_count": 314,
+              "no_exit_share_pct": 44.99,
+              "no_exec_exit_count": 594,
+              "no_exec_exit_share_pct": 85.1,
+              "censored_count": 520,
+              "censored_share_pct": 74.5,
+              "win_rate_pct": 9.31,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 1853.24,
+              "mean_gross_pct_ex_best": 16.4,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 1803.11,
+              "mean_net_pct_ex_best": 13.41,
+              "best_trade_share_of_total_net_pct": 99.26,
+              "total_net_usd": 1258567.62,
+              "total_net_pct_of_capital": 1803.11,
+              "pct_lost_over_99_pct": 3.72,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 698,
+              "unenterable": 316,
+              "no_exit_count": 314,
+              "no_exit_share_pct": 44.99,
+              "no_exec_exit_count": 594,
+              "no_exec_exit_share_pct": 85.1,
+              "censored_count": 520,
+              "censored_share_pct": 74.5,
+              "win_rate_pct": 6.73,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": 1756.28,
+              "mean_gross_pct_ex_best": -80.69,
+              "median_net_pct": -100.0,
+              "mean_net_pct": 1708.64,
+              "mean_net_pct_ex_best": -81.19,
+              "best_trade_share_of_total_net_pct": 104.74,
+              "total_net_usd": 1192630.06,
+              "total_net_pct_of_capital": 1708.64,
+              "pct_lost_over_99_pct": 86.1,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "DZKMrHT673Ug2suYVY6XeCep587fi2gtoZoVacb6jRpN",
+                "symbol": "$SLJK",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "survivors_only": {
+            "mark_to_last_trade": {
+              "pools_entered": 555,
+              "unenterable": 261,
+              "no_exit_count": 260,
+              "no_exit_share_pct": 46.85,
+              "no_exec_exit_count": 477,
+              "no_exec_exit_share_pct": 85.95,
+              "censored_count": 520,
+              "censored_share_pct": 93.69,
+              "win_rate_pct": 9.55,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 2335.07,
+              "mean_gross_pct_ex_best": 24.98,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 2272.58,
+              "mean_net_pct_ex_best": 21.77,
+              "best_trade_share_of_total_net_pct": 99.04,
+              "total_net_usd": 1261279.21,
+              "total_net_pct_of_capital": 2272.58,
+              "pct_lost_over_99_pct": 2.52,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 555,
+              "unenterable": 261,
+              "no_exit_count": 260,
+              "no_exit_share_pct": 46.85,
+              "no_exec_exit_count": 477,
+              "no_exec_exit_share_pct": 85.95,
+              "censored_count": 520,
+              "censored_share_pct": 93.69,
+              "win_rate_pct": 6.67,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": 2229.88,
+              "mean_gross_pct_ex_best": -80.41,
+              "median_net_pct": -100.0,
+              "mean_net_pct": 2170.08,
+              "mean_net_pct_ex_best": -80.91,
+              "best_trade_share_of_total_net_pct": 103.72,
+              "total_net_usd": 1204395.29,
+              "total_net_pct_of_capital": 2170.08,
+              "pct_lost_over_99_pct": 86.85,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "DZKMrHT673Ug2suYVY6XeCep587fi2gtoZoVacb6jRpN",
+                "symbol": "$SLJK",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "bias_gap_pp": {
+            "mark_to_last_trade": {
+              "mean_net_pp": 469.47,
+              "mean_gross_pp": 481.83
+            },
+            "zero_recovery": {
+              "mean_net_pp": 461.44,
+              "mean_gross_pp": 473.6
+            }
+          }
+        },
+        "s5_hold_7d": {
+          "name": "Buy at creation, hold 7 days, exit at close (token daily)",
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 698,
+              "unenterable": 316,
+              "no_exit_count": 0,
+              "no_exit_share_pct": 0.0,
+              "no_exec_exit_count": 62,
+              "no_exec_exit_share_pct": 8.88,
+              "censored_count": 667,
+              "censored_share_pct": 95.56,
+              "win_rate_pct": 9.74,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 4236.46,
+              "mean_gross_pct_ex_best": 2403.04,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 4125.16,
+              "mean_net_pct_ex_best": 2338.8,
+              "best_trade_share_of_total_net_pct": 43.39,
+              "total_net_usd": 2879363.2,
+              "total_net_pct_of_capital": 4125.16,
+              "pct_lost_over_99_pct": 3.58,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "13GJpFhWWbpNWmUJ4YCWNfHNSWcdjvmzqRmZ7835o2Pg",
+                "symbol": "CLOWNFLA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 698,
+              "unenterable": 316,
+              "no_exit_count": 0,
+              "no_exit_share_pct": 0.0,
+              "no_exec_exit_count": 62,
+              "no_exec_exit_share_pct": 8.88,
+              "censored_count": 667,
+              "censored_share_pct": 95.56,
+              "win_rate_pct": 8.88,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 4230.82,
+              "mean_gross_pct_ex_best": 2397.39,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 4119.66,
+              "mean_net_pct_ex_best": 2333.29,
+              "best_trade_share_of_total_net_pct": 43.44,
+              "total_net_usd": 2875522.44,
+              "total_net_pct_of_capital": 4119.66,
+              "pct_lost_over_99_pct": 11.6,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "8o2KH934ByoMCGMjWsscs75ebxus2XaenqVYYPaTK1j5",
+                "symbol": "NOVA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "survivors_only": {
+            "mark_to_last_trade": {
+              "pools_entered": 555,
+              "unenterable": 261,
+              "no_exit_count": 0,
+              "no_exit_share_pct": 0.0,
+              "no_exec_exit_count": 46,
+              "no_exec_exit_share_pct": 8.29,
+              "censored_count": 549,
+              "censored_share_pct": 98.92,
+              "win_rate_pct": 9.73,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 2356.12,
+              "mean_gross_pct_ex_best": 46.06,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 2293.08,
+              "mean_net_pct_ex_best": 42.31,
+              "best_trade_share_of_total_net_pct": 98.16,
+              "total_net_usd": 1272660.66,
+              "total_net_pct_of_capital": 2293.08,
+              "pct_lost_over_99_pct": 2.88,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "13GJpFhWWbpNWmUJ4YCWNfHNSWcdjvmzqRmZ7835o2Pg",
+                "symbol": "CLOWNFLA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 555,
+              "unenterable": 261,
+              "no_exit_count": 0,
+              "no_exit_share_pct": 0.0,
+              "no_exec_exit_count": 46,
+              "no_exec_exit_share_pct": 8.29,
+              "censored_count": 549,
+              "censored_share_pct": 98.92,
+              "win_rate_pct": 9.19,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 2351.3,
+              "mean_gross_pct_ex_best": 41.23,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 2288.39,
+              "mean_net_pct_ex_best": 37.61,
+              "best_trade_share_of_total_net_pct": 98.36,
+              "total_net_usd": 1270054.16,
+              "total_net_pct_of_capital": 2288.39,
+              "pct_lost_over_99_pct": 10.45,
+              "best_net_pct": 1249219.33,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1249219.33,
+                "gross_pct": 1282129.47
+              },
+              "worst_trade": {
+                "pool": "8o2KH934ByoMCGMjWsscs75ebxus2XaenqVYYPaTK1j5",
+                "symbol": "NOVA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "bias_gap_pp": {
+            "mark_to_last_trade": {
+              "mean_net_pp": -1832.08,
+              "mean_gross_pp": -1880.34
+            },
+            "zero_recovery": {
+              "mean_net_pp": -1831.27,
+              "mean_gross_pp": -1879.52
+            }
+          }
+        }
+      },
+      "fully_observed_subset": {
+        "s1_hold_24h": {
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 275,
+              "no_exit_count": 107,
+              "no_exit_share_pct": 38.91,
+              "no_exec_exit_count": 226,
+              "no_exec_exit_share_pct": 82.18,
+              "censored_count": 0,
+              "censored_share_pct": 0.0,
+              "win_rate_pct": 9.45,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 44.9,
+              "mean_gross_pct_ex_best": -12.24,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 41.18,
+              "mean_net_pct_ex_best": -14.49,
+              "best_trade_share_of_total_net_pct": 135.05,
+              "total_net_usd": 11325.59,
+              "total_net_pct_of_capital": 41.18,
+              "pct_lost_over_99_pct": 5.82,
+              "best_net_pct": 15295.39,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+                "symbol": "Boepln",
+                "net_pct": 15295.39,
+                "gross_pct": 15700.94
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 275,
+              "no_exit_count": 107,
+              "no_exit_share_pct": 38.91,
+              "no_exec_exit_count": 226,
+              "no_exec_exit_share_pct": 82.18,
+              "censored_count": 0,
+              "censored_share_pct": 0.0,
+              "win_rate_pct": 6.91,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": -79.33,
+              "mean_gross_pct_ex_best": -83.35,
+              "median_net_pct": -100.0,
+              "mean_net_pct": -79.86,
+              "mean_net_pct_ex_best": -83.78,
+              "best_trade_share_of_total_net_pct": -4.53,
+              "total_net_usd": -21961.17,
+              "total_net_pct_of_capital": -79.86,
+              "pct_lost_over_99_pct": 83.64,
+              "best_net_pct": 994.45,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+                "symbol": "NO DEAL",
+                "net_pct": 994.45,
+                "gross_pct": 1023.28
+              },
+              "worst_trade": {
+                "pool": "AAcrgCVUeRSfCm5Beqr3mv2nZBEECRowh8ZppxkPUhiq",
+                "symbol": "ZCAN",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          }
+        },
+        "s2_take_profit_50": {
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 275,
+              "no_exit_count": 107,
+              "no_exit_share_pct": 38.91,
+              "no_exec_exit_count": 217,
+              "no_exec_exit_share_pct": 78.91,
+              "censored_count": 0,
+              "censored_share_pct": 0.0,
+              "win_rate_pct": 12.73,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 52.02,
+              "mean_gross_pct_ex_best": -5.09,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 48.12,
+              "mean_net_pct_ex_best": -7.53,
+              "best_trade_share_of_total_net_pct": 115.59,
+              "total_net_usd": 13232.61,
+              "total_net_pct_of_capital": 48.12,
+              "pct_lost_over_99_pct": 4.73,
+              "best_net_pct": 15295.39,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+                "symbol": "Boepln",
+                "net_pct": 15295.39,
+                "gross_pct": 15700.94
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 275,
+              "no_exit_count": 107,
+              "no_exit_share_pct": 38.91,
+              "no_exec_exit_count": 217,
+              "no_exec_exit_share_pct": 78.91,
+              "censored_count": 0,
+              "censored_share_pct": 0.0,
+              "win_rate_pct": 10.55,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": -71.23,
+              "mean_gross_pct_ex_best": -74.87,
+              "median_net_pct": -100.0,
+              "mean_net_pct": -71.96,
+              "mean_net_pct_ex_best": -75.52,
+              "best_trade_share_of_total_net_pct": -4.56,
+              "total_net_usd": -19790.26,
+              "total_net_pct_of_capital": -71.96,
+              "pct_lost_over_99_pct": 80.36,
+              "best_net_pct": 901.51,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+                "symbol": "NO DEAL",
+                "net_pct": 901.51,
+                "gross_pct": 927.89
+              },
+              "worst_trade": {
+                "pool": "AAcrgCVUeRSfCm5Beqr3mv2nZBEECRowh8ZppxkPUhiq",
+                "symbol": "ZCAN",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          }
+        },
+        "s3_stop_loss_25": {
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 275,
+              "no_exit_count": 107,
+              "no_exit_share_pct": 38.91,
+              "no_exec_exit_count": 197,
+              "no_exec_exit_share_pct": 71.64,
+              "censored_count": 0,
+              "censored_share_pct": 0.0,
+              "win_rate_pct": 9.45,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 45.68,
+              "mean_gross_pct_ex_best": -11.45,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 41.94,
+              "mean_net_pct_ex_best": -13.73,
+              "best_trade_share_of_total_net_pct": 132.61,
+              "total_net_usd": 11534.54,
+              "total_net_pct_of_capital": 41.94,
+              "pct_lost_over_99_pct": 5.09,
+              "best_net_pct": 15295.39,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+                "symbol": "Boepln",
+                "net_pct": 15295.39,
+                "gross_pct": 15700.94
+              },
+              "worst_trade": {
+                "pool": "38Xzs8cX9xBq3qwk5neSHBUKYKS6gxYZA4Aa3QRAaa9P",
+                "symbol": "Gold",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 275,
+              "no_exit_count": 107,
+              "no_exit_share_pct": 38.91,
+              "no_exec_exit_count": 197,
+              "no_exec_exit_share_pct": 71.64,
+              "censored_count": 0,
+              "censored_share_pct": 0.0,
+              "win_rate_pct": 6.91,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": -76.5,
+              "mean_gross_pct_ex_best": -80.52,
+              "median_net_pct": -100.0,
+              "mean_net_pct": -77.11,
+              "mean_net_pct_ex_best": -81.02,
+              "best_trade_share_of_total_net_pct": -4.69,
+              "total_net_usd": -21204.33,
+              "total_net_pct_of_capital": -77.11,
+              "pct_lost_over_99_pct": 75.64,
+              "best_net_pct": 994.45,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+                "symbol": "NO DEAL",
+                "net_pct": 994.45,
+                "gross_pct": 1023.28
+              },
+              "worst_trade": {
+                "pool": "AAcrgCVUeRSfCm5Beqr3mv2nZBEECRowh8ZppxkPUhiq",
+                "symbol": "ZCAN",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          }
+        },
+        "s4_hold_48h": {
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 178,
+              "no_exit_count": 57,
+              "no_exit_share_pct": 32.02,
+              "no_exec_exit_count": 144,
+              "no_exec_exit_share_pct": 80.9,
+              "censored_count": 0,
+              "censored_share_pct": 0.0,
+              "win_rate_pct": 10.67,
+              "median_gross_pct": -0.17,
+              "mean_gross_pct": -13.52,
+              "mean_gross_pct_ex_best": -19.38,
+              "median_net_pct": -2.73,
+              "mean_net_pct": -15.74,
+              "mean_net_pct_ex_best": -21.45,
+              "best_trade_share_of_total_net_pct": -35.49,
+              "total_net_usd": -2801.75,
+              "total_net_pct_of_capital": -15.74,
+              "pct_lost_over_99_pct": 7.3,
+              "best_net_pct": 994.45,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+                "symbol": "NO DEAL",
+                "net_pct": 994.45,
+                "gross_pct": 1023.28
+              },
+              "worst_trade": {
+                "pool": "gTtRPnGouJVc5ZtiNMGajkHGfseT1RQnmsX6t33FYKT",
+                "symbol": "MINAJ",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 178,
+              "no_exit_count": 57,
+              "no_exit_share_pct": 32.02,
+              "no_exec_exit_count": 144,
+              "no_exec_exit_share_pct": 80.9,
+              "censored_count": 0,
+              "censored_share_pct": 0.0,
+              "win_rate_pct": 8.43,
+              "median_gross_pct": -100.0,
+              "mean_gross_pct": -74.87,
+              "mean_gross_pct_ex_best": -81.07,
+              "median_net_pct": -100.0,
+              "mean_net_pct": -75.51,
+              "mean_net_pct_ex_best": -81.56,
+              "best_trade_share_of_total_net_pct": -7.4,
+              "total_net_usd": -13441.28,
+              "total_net_pct_of_capital": -75.51,
+              "pct_lost_over_99_pct": 82.02,
+              "best_net_pct": 994.45,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+                "symbol": "NO DEAL",
+                "net_pct": 994.45,
+                "gross_pct": 1023.28
+              },
+              "worst_trade": {
+                "pool": "HV8DzQvvwhfUHxnNVnFguLV9M8yvn3qBhREcTWpjSwvk",
+                "symbol": "gm",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          }
+        },
+        "s5_hold_7d": {
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 31,
+              "no_exit_count": 0,
+              "no_exit_share_pct": 0.0,
+              "no_exec_exit_count": 14,
+              "no_exec_exit_share_pct": 45.16,
+              "censored_count": 0,
+              "censored_share_pct": 0.0,
+              "win_rate_pct": 6.45,
+              "median_gross_pct": -12.19,
+              "mean_gross_pct": 27565.67,
+              "mean_gross_pct_ex_best": -28.8,
+              "median_net_pct": -14.45,
+              "mean_net_pct": 26855.59,
+              "mean_net_pct_ex_best": -30.63,
+              "best_trade_share_of_total_net_pct": 100.11,
+              "total_net_usd": 832523.27,
+              "total_net_pct_of_capital": 26855.59,
+              "pct_lost_over_99_pct": 6.45,
+              "best_net_pct": 833442.16,
+              "worst_net_pct": -99.89,
+              "best_trade": {
+                "pool": "EJ4a3Ye5y4DVy9XsrP3MduQw7iiZBd8dTT7ZuQm7z4Xk",
+                "symbol": ".",
+                "net_pct": 833442.16,
+                "gross_pct": 855399.7
+              },
+              "worst_trade": {
+                "pool": "8PWqAWo2KonSYp9V6CSM6j7N2RyiiaQjcFFGipgDD4Bi",
+                "symbol": "TATO9000",
+                "net_pct": -99.89,
+                "gross_pct": -99.88
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 31,
+              "no_exit_count": 0,
+              "no_exit_share_pct": 0.0,
+              "no_exec_exit_count": 14,
+              "no_exec_exit_share_pct": 45.16,
+              "censored_count": 0,
+              "censored_share_pct": 0.0,
+              "win_rate_pct": 6.45,
+              "median_gross_pct": -23.31,
+              "mean_gross_pct": 27544.12,
+              "mean_gross_pct_ex_best": -51.06,
+              "median_net_pct": -25.28,
+              "mean_net_pct": 26834.6,
+              "mean_net_pct_ex_best": -52.32,
+              "best_trade_share_of_total_net_pct": 100.19,
+              "total_net_usd": 831872.57,
+              "total_net_pct_of_capital": 26834.6,
+              "pct_lost_over_99_pct": 45.16,
+              "best_net_pct": 833442.16,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "EJ4a3Ye5y4DVy9XsrP3MduQw7iiZBd8dTT7ZuQm7z4Xk",
+                "symbol": ".",
+                "net_pct": 833442.16,
+                "gross_pct": 855399.7
+              },
+              "worst_trade": {
+                "pool": "J895mDjdDbtwZqSakbZPcUGKsAy2mxDhxiXJXtXZnb9G",
+                "symbol": "DERP",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          }
+        }
+      }
+    },
+    "strict_entry_rule_first_candle_with_ts_ge_created_at": {
+      "note": "Under the strict reading (entry = first real candle with timestamp >= pool_created_at, excluding the creation bucket), 483 pools are unenterable because their only trade sits in the creation bucket. Primary results use the creation-bucket rule (see definitions).",
+      "strategies": {
+        "s1_hold_24h": {
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 531,
+              "unenterable": 483,
+              "no_exit_count": 238,
+              "no_exit_share_pct": 44.82,
+              "no_exec_exit_count": 238,
+              "no_exec_exit_share_pct": 44.82,
+              "censored_count": 314,
+              "censored_share_pct": 59.13,
+              "win_rate_pct": 9.79,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 2463.95,
+              "mean_gross_pct_ex_best": 21.14,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 2398.14,
+              "mean_net_pct_ex_best": 18.03,
+              "best_trade_share_of_total_net_pct": 99.25,
+              "total_net_usd": 1273412.83,
+              "total_net_pct_of_capital": 2398.14,
+              "pct_lost_over_99_pct": 1.69,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "E6xeQSh273kzRQWzC6wpRLDNsFrnXvFSriGnMAxgMfP3",
+                "symbol": "INU",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 531,
+              "unenterable": 483,
+              "no_exit_count": 238,
+              "no_exit_share_pct": 44.82,
+              "no_exec_exit_count": 238,
+              "no_exec_exit_share_pct": 44.82,
+              "censored_count": 314,
+              "censored_share_pct": 59.13,
+              "win_rate_pct": 9.79,
+              "median_gross_pct": -86.71,
+              "mean_gross_pct": 2419.13,
+              "mean_gross_pct_ex_best": -23.76,
+              "median_net_pct": -87.05,
+              "mean_net_pct": 2354.47,
+              "mean_net_pct_ex_best": -25.72,
+              "best_trade_share_of_total_net_pct": 101.09,
+              "total_net_usd": 1250223.69,
+              "total_net_pct_of_capital": 2354.47,
+              "pct_lost_over_99_pct": 46.52,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "BXCceGo36EdffgkyuDjmLM1qsz9ceutChPZkqghXyUEJ",
+                "symbol": "SHL",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "survivors_only": {
+            "mark_to_last_trade": {
+              "pools_entered": 416,
+              "unenterable": 400,
+              "no_exit_count": 192,
+              "no_exit_share_pct": 46.15,
+              "no_exec_exit_count": 192,
+              "no_exec_exit_share_pct": 46.15,
+              "censored_count": 314,
+              "censored_share_pct": 75.48,
+              "win_rate_pct": 9.86,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 3147.03,
+              "mean_gross_pct_ex_best": 28.95,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 3063.69,
+              "mean_net_pct_ex_best": 25.64,
+              "best_trade_share_of_total_net_pct": 99.17,
+              "total_net_usd": 1274495.38,
+              "total_net_pct_of_capital": 3063.69,
+              "pct_lost_over_99_pct": 1.2,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 416,
+              "unenterable": 400,
+              "no_exit_count": 192,
+              "no_exit_share_pct": 46.15,
+              "no_exec_exit_count": 192,
+              "no_exec_exit_share_pct": 46.15,
+              "censored_count": 314,
+              "censored_share_pct": 75.48,
+              "win_rate_pct": 9.86,
+              "median_gross_pct": -91.88,
+              "mean_gross_pct": 3100.88,
+              "mean_gross_pct_ex_best": -17.32,
+              "median_net_pct": -92.09,
+              "mean_net_pct": 3018.72,
+              "mean_net_pct_ex_best": -19.44,
+              "best_trade_share_of_total_net_pct": 100.64,
+              "total_net_usd": 1255788.17,
+              "total_net_pct_of_capital": 3018.72,
+              "pct_lost_over_99_pct": 47.36,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "BXCceGo36EdffgkyuDjmLM1qsz9ceutChPZkqghXyUEJ",
+                "symbol": "SHL",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "bias_gap_pp": {
+            "mark_to_last_trade": {
+              "mean_net_pp": 665.55,
+              "mean_gross_pp": 683.08
+            },
+            "zero_recovery": {
+              "mean_net_pp": 664.25,
+              "mean_gross_pp": 681.75
+            }
+          }
+        },
+        "s2_take_profit_50": {
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 531,
+              "unenterable": 483,
+              "no_exit_count": 238,
+              "no_exit_share_pct": 44.82,
+              "no_exec_exit_count": 238,
+              "no_exec_exit_share_pct": 44.82,
+              "censored_count": 314,
+              "censored_share_pct": 59.13,
+              "win_rate_pct": 12.24,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 23.51,
+              "mean_gross_pct_ex_best": -0.39,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 20.34,
+              "mean_net_pct_ex_best": -2.95,
+              "best_trade_share_of_total_net_pct": 114.46,
+              "total_net_usd": 10799.32,
+              "total_net_pct_of_capital": 20.34,
+              "pct_lost_over_99_pct": 1.32,
+              "best_net_pct": 12360.79,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+                "symbol": "Boepln",
+                "net_pct": 12360.79,
+                "gross_pct": 12689.04
+              },
+              "worst_trade": {
+                "pool": "E6xeQSh273kzRQWzC6wpRLDNsFrnXvFSriGnMAxgMfP3",
+                "symbol": "INU",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 531,
+              "unenterable": 483,
+              "no_exit_count": 238,
+              "no_exit_share_pct": 44.82,
+              "no_exec_exit_count": 238,
+              "no_exec_exit_share_pct": 44.82,
+              "censored_count": 314,
+              "censored_share_pct": 59.13,
+              "win_rate_pct": 12.24,
+              "median_gross_pct": -81.11,
+              "mean_gross_pct": -21.31,
+              "mean_gross_pct_ex_best": -45.3,
+              "median_net_pct": -81.6,
+              "mean_net_pct": -23.33,
+              "mean_net_pct_ex_best": -46.7,
+              "best_trade_share_of_total_net_pct": -99.77,
+              "total_net_usd": -12389.82,
+              "total_net_pct_of_capital": -23.33,
+              "pct_lost_over_99_pct": 46.14,
+              "best_net_pct": 12360.79,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+                "symbol": "Boepln",
+                "net_pct": 12360.79,
+                "gross_pct": 12689.04
+              },
+              "worst_trade": {
+                "pool": "BXCceGo36EdffgkyuDjmLM1qsz9ceutChPZkqghXyUEJ",
+                "symbol": "SHL",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "survivors_only": {
+            "mark_to_last_trade": {
+              "pools_entered": 416,
+              "unenterable": 400,
+              "no_exit_count": 192,
+              "no_exit_share_pct": 46.15,
+              "no_exec_exit_count": 192,
+              "no_exec_exit_share_pct": 46.15,
+              "censored_count": 314,
+              "censored_share_pct": 75.48,
+              "win_rate_pct": 12.26,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 30.66,
+              "mean_gross_pct_ex_best": 0.15,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 27.3,
+              "mean_net_pct_ex_best": -2.42,
+              "best_trade_share_of_total_net_pct": 108.83,
+              "total_net_usd": 11357.89,
+              "total_net_pct_of_capital": 27.3,
+              "pct_lost_over_99_pct": 0.96,
+              "best_net_pct": 12360.79,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+                "symbol": "Boepln",
+                "net_pct": 12360.79,
+                "gross_pct": 12689.04
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 416,
+              "unenterable": 400,
+              "no_exit_count": 192,
+              "no_exit_share_pct": 46.15,
+              "no_exec_exit_count": 192,
+              "no_exec_exit_share_pct": 46.15,
+              "censored_count": 314,
+              "censored_share_pct": 75.48,
+              "win_rate_pct": 12.26,
+              "median_gross_pct": -87.7,
+              "mean_gross_pct": -15.5,
+              "mean_gross_pct_ex_best": -46.11,
+              "median_net_pct": -88.01,
+              "mean_net_pct": -17.67,
+              "mean_net_pct_ex_best": -47.49,
+              "best_trade_share_of_total_net_pct": -168.19,
+              "total_net_usd": -7349.32,
+              "total_net_pct_of_capital": -17.67,
+              "pct_lost_over_99_pct": 47.12,
+              "best_net_pct": 12360.79,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "bjT6VvreoTLKu7oamA2AT4R2P1NkTnbgekWUAXRAs1g",
+                "symbol": "Boepln",
+                "net_pct": 12360.79,
+                "gross_pct": 12689.04
+              },
+              "worst_trade": {
+                "pool": "BXCceGo36EdffgkyuDjmLM1qsz9ceutChPZkqghXyUEJ",
+                "symbol": "SHL",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "bias_gap_pp": {
+            "mark_to_last_trade": {
+              "mean_net_pp": 6.96,
+              "mean_gross_pp": 7.15
+            },
+            "zero_recovery": {
+              "mean_net_pp": 5.66,
+              "mean_gross_pp": 5.81
+            }
+          }
+        },
+        "s3_stop_loss_25": {
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 531,
+              "unenterable": 483,
+              "no_exit_count": 238,
+              "no_exit_share_pct": 44.82,
+              "no_exec_exit_count": 238,
+              "no_exec_exit_share_pct": 44.82,
+              "censored_count": 314,
+              "censored_share_pct": 59.13,
+              "win_rate_pct": 9.23,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 2464.66,
+              "mean_gross_pct_ex_best": 21.85,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 2398.84,
+              "mean_net_pct_ex_best": 18.73,
+              "best_trade_share_of_total_net_pct": 99.22,
+              "total_net_usd": 1273781.63,
+              "total_net_pct_of_capital": 2398.84,
+              "pct_lost_over_99_pct": 1.88,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "38Xzs8cX9xBq3qwk5neSHBUKYKS6gxYZA4Aa3QRAaa9P",
+                "symbol": "Gold",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 531,
+              "unenterable": 483,
+              "no_exit_count": 238,
+              "no_exit_share_pct": 44.82,
+              "no_exec_exit_count": 238,
+              "no_exec_exit_share_pct": 44.82,
+              "censored_count": 314,
+              "censored_share_pct": 59.13,
+              "win_rate_pct": 9.23,
+              "median_gross_pct": -80.06,
+              "mean_gross_pct": 2419.84,
+              "mean_gross_pct_ex_best": -23.05,
+              "median_net_pct": -80.57,
+              "mean_net_pct": 2355.16,
+              "mean_net_pct_ex_best": -25.03,
+              "best_trade_share_of_total_net_pct": 101.06,
+              "total_net_usd": 1250592.49,
+              "total_net_pct_of_capital": 2355.16,
+              "pct_lost_over_99_pct": 46.7,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "BXCceGo36EdffgkyuDjmLM1qsz9ceutChPZkqghXyUEJ",
+                "symbol": "SHL",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "survivors_only": {
+            "mark_to_last_trade": {
+              "pools_entered": 416,
+              "unenterable": 400,
+              "no_exit_count": 192,
+              "no_exit_share_pct": 46.15,
+              "no_exec_exit_count": 192,
+              "no_exec_exit_share_pct": 46.15,
+              "censored_count": 314,
+              "censored_share_pct": 75.48,
+              "win_rate_pct": 9.13,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 3147.62,
+              "mean_gross_pct_ex_best": 29.54,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 3064.27,
+              "mean_net_pct_ex_best": 26.21,
+              "best_trade_share_of_total_net_pct": 99.15,
+              "total_net_usd": 1274735.29,
+              "total_net_pct_of_capital": 3064.27,
+              "pct_lost_over_99_pct": 1.68,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "38Xzs8cX9xBq3qwk5neSHBUKYKS6gxYZA4Aa3QRAaa9P",
+                "symbol": "Gold",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 416,
+              "unenterable": 400,
+              "no_exit_count": 192,
+              "no_exit_share_pct": 46.15,
+              "no_exec_exit_count": 192,
+              "no_exec_exit_share_pct": 46.15,
+              "censored_count": 314,
+              "censored_share_pct": 75.48,
+              "win_rate_pct": 9.13,
+              "median_gross_pct": -83.85,
+              "mean_gross_pct": 3101.47,
+              "mean_gross_pct_ex_best": -16.73,
+              "median_net_pct": -84.26,
+              "mean_net_pct": 3019.3,
+              "mean_net_pct_ex_best": -18.86,
+              "best_trade_share_of_total_net_pct": 100.62,
+              "total_net_usd": 1256028.08,
+              "total_net_pct_of_capital": 3019.3,
+              "pct_lost_over_99_pct": 47.84,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "BXCceGo36EdffgkyuDjmLM1qsz9ceutChPZkqghXyUEJ",
+                "symbol": "SHL",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "bias_gap_pp": {
+            "mark_to_last_trade": {
+              "mean_net_pp": 665.43,
+              "mean_gross_pp": 682.96
+            },
+            "zero_recovery": {
+              "mean_net_pp": 664.14,
+              "mean_gross_pp": 681.63
+            }
+          }
+        },
+        "s4_hold_48h": {
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 531,
+              "unenterable": 483,
+              "no_exit_count": 236,
+              "no_exit_share_pct": 44.44,
+              "no_exec_exit_count": 236,
+              "no_exec_exit_share_pct": 44.44,
+              "censored_count": 378,
+              "censored_share_pct": 71.19,
+              "win_rate_pct": 9.79,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 2464.25,
+              "mean_gross_pct_ex_best": 21.45,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 2398.44,
+              "mean_net_pct_ex_best": 18.33,
+              "best_trade_share_of_total_net_pct": 99.24,
+              "total_net_usd": 1273570.77,
+              "total_net_pct_of_capital": 2398.44,
+              "pct_lost_over_99_pct": 2.07,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "E6xeQSh273kzRQWzC6wpRLDNsFrnXvFSriGnMAxgMfP3",
+                "symbol": "INU",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 531,
+              "unenterable": 483,
+              "no_exit_count": 236,
+              "no_exit_share_pct": 44.44,
+              "no_exec_exit_count": 236,
+              "no_exec_exit_share_pct": 44.44,
+              "censored_count": 378,
+              "censored_share_pct": 71.19,
+              "win_rate_pct": 9.79,
+              "median_gross_pct": -86.71,
+              "mean_gross_pct": 2419.81,
+              "mean_gross_pct_ex_best": -23.08,
+              "median_net_pct": -87.05,
+              "mean_net_pct": 2355.13,
+              "mean_net_pct_ex_best": -25.06,
+              "best_trade_share_of_total_net_pct": 101.06,
+              "total_net_usd": 1250576.49,
+              "total_net_pct_of_capital": 2355.13,
+              "pct_lost_over_99_pct": 46.52,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "BXCceGo36EdffgkyuDjmLM1qsz9ceutChPZkqghXyUEJ",
+                "symbol": "SHL",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "survivors_only": {
+            "mark_to_last_trade": {
+              "pools_entered": 416,
+              "unenterable": 400,
+              "no_exit_count": 190,
+              "no_exit_share_pct": 45.67,
+              "no_exec_exit_count": 190,
+              "no_exec_exit_share_pct": 45.67,
+              "censored_count": 378,
+              "censored_share_pct": 90.87,
+              "win_rate_pct": 9.86,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 3147.54,
+              "mean_gross_pct_ex_best": 29.46,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 3064.19,
+              "mean_net_pct_ex_best": 26.13,
+              "best_trade_share_of_total_net_pct": 99.15,
+              "total_net_usd": 1274701.89,
+              "total_net_pct_of_capital": 3064.19,
+              "pct_lost_over_99_pct": 1.68,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "WqXqgfuyrcg7HFAeHTEjfM8UE85SA9NUQ5xKwpckLtn",
+                "symbol": "\u202eMESNA",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 416,
+              "unenterable": 400,
+              "no_exit_count": 190,
+              "no_exit_share_pct": 45.67,
+              "no_exec_exit_count": 190,
+              "no_exec_exit_share_pct": 45.67,
+              "censored_count": 378,
+              "censored_share_pct": 90.87,
+              "win_rate_pct": 9.86,
+              "median_gross_pct": -91.94,
+              "mean_gross_pct": 3101.87,
+              "mean_gross_pct_ex_best": -16.33,
+              "median_net_pct": -92.15,
+              "mean_net_pct": 3019.69,
+              "mean_net_pct_ex_best": -18.47,
+              "best_trade_share_of_total_net_pct": 100.61,
+              "total_net_usd": 1256189.55,
+              "total_net_pct_of_capital": 3019.69,
+              "pct_lost_over_99_pct": 47.36,
+              "best_net_pct": 1263856.09,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "8c9aFe6kUnpznREvv4B51sysCuAbCHBJ4DJWEPvyoKSf",
+                "symbol": "0xTraction",
+                "net_pct": 1263856.09,
+                "gross_pct": 1297151.8
+              },
+              "worst_trade": {
+                "pool": "BXCceGo36EdffgkyuDjmLM1qsz9ceutChPZkqghXyUEJ",
+                "symbol": "SHL",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "bias_gap_pp": {
+            "mark_to_last_trade": {
+              "mean_net_pp": 665.75,
+              "mean_gross_pp": 683.29
+            },
+            "zero_recovery": {
+              "mean_net_pp": 664.56,
+              "mean_gross_pp": 682.06
+            }
+          }
+        },
+        "s5_hold_7d": {
+          "full": {
+            "mark_to_last_trade": {
+              "pools_entered": 531,
+              "unenterable": 483,
+              "no_exit_count": 0,
+              "no_exit_share_pct": 0.0,
+              "no_exec_exit_count": 0,
+              "no_exec_exit_share_pct": 0.0,
+              "censored_count": 498,
+              "censored_share_pct": 93.79,
+              "win_rate_pct": 12.62,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 546528.56,
+              "mean_gross_pct_ex_best": 13604.36,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 532498.61,
+              "mean_net_pct_ex_best": 13252.62,
+              "best_trade_share_of_total_net_pct": 97.52,
+              "total_net_usd": 282756759.5,
+              "total_net_pct_of_capital": 532498.61,
+              "pct_lost_over_99_pct": 2.26,
+              "best_net_pct": 275732870.19,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "6vEwndUhJDxumuQBpQQjmitF3oJpuMozqA5HpowZKnFz",
+                "symbol": "\u202eKRALOS",
+                "net_pct": 275732870.19,
+                "gross_pct": 282996352.69
+              },
+              "worst_trade": {
+                "pool": "AeGCg7ZQV7QUJ9XTaZFbuURj7Kk4AXfyLkYeCeXXiq4Y",
+                "symbol": "GCCR",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 531,
+              "unenterable": 483,
+              "no_exit_count": 0,
+              "no_exit_share_pct": 0.0,
+              "no_exec_exit_count": 0,
+              "no_exec_exit_share_pct": 0.0,
+              "censored_count": 498,
+              "censored_share_pct": 93.79,
+              "win_rate_pct": 12.62,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 546528.56,
+              "mean_gross_pct_ex_best": 13604.36,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 532498.61,
+              "mean_net_pct_ex_best": 13252.62,
+              "best_trade_share_of_total_net_pct": 97.52,
+              "total_net_usd": 282756759.5,
+              "total_net_pct_of_capital": 532498.61,
+              "pct_lost_over_99_pct": 2.26,
+              "best_net_pct": 275732870.19,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "6vEwndUhJDxumuQBpQQjmitF3oJpuMozqA5HpowZKnFz",
+                "symbol": "\u202eKRALOS",
+                "net_pct": 275732870.19,
+                "gross_pct": 282996352.69
+              },
+              "worst_trade": {
+                "pool": "AeGCg7ZQV7QUJ9XTaZFbuURj7Kk4AXfyLkYeCeXXiq4Y",
+                "symbol": "GCCR",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "survivors_only": {
+            "mark_to_last_trade": {
+              "pools_entered": 416,
+              "unenterable": 400,
+              "no_exit_count": 0,
+              "no_exit_share_pct": 0.0,
+              "no_exec_exit_count": 0,
+              "no_exec_exit_share_pct": 0.0,
+              "censored_count": 410,
+              "censored_share_pct": 98.56,
+              "win_rate_pct": 12.5,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 15008.28,
+              "mean_gross_pct_ex_best": 6131.17,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 14620.51,
+              "mean_net_pct_ex_best": 5971.24,
+              "best_trade_share_of_total_net_pct": 59.26,
+              "total_net_usd": 6082131.63,
+              "total_net_pct_of_capital": 14620.51,
+              "pct_lost_over_99_pct": 2.4,
+              "best_net_pct": 3604066.17,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "EYno9s6ZiBiAtUroHRaWeAmStqzw4zo7XfhV8bTgio75",
+                "symbol": "Stimmy",
+                "net_pct": 3604066.17,
+                "gross_pct": 3699008.75
+              },
+              "worst_trade": {
+                "pool": "AeGCg7ZQV7QUJ9XTaZFbuURj7Kk4AXfyLkYeCeXXiq4Y",
+                "symbol": "GCCR",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            },
+            "zero_recovery": {
+              "pools_entered": 416,
+              "unenterable": 400,
+              "no_exit_count": 0,
+              "no_exit_share_pct": 0.0,
+              "no_exec_exit_count": 0,
+              "no_exec_exit_share_pct": 0.0,
+              "censored_count": 410,
+              "censored_share_pct": 98.56,
+              "win_rate_pct": 12.5,
+              "median_gross_pct": 0.0,
+              "mean_gross_pct": 15008.28,
+              "mean_gross_pct_ex_best": 6131.17,
+              "median_net_pct": -2.57,
+              "mean_net_pct": 14620.51,
+              "mean_net_pct_ex_best": 5971.24,
+              "best_trade_share_of_total_net_pct": 59.26,
+              "total_net_usd": 6082131.63,
+              "total_net_pct_of_capital": 14620.51,
+              "pct_lost_over_99_pct": 2.4,
+              "best_net_pct": 3604066.17,
+              "worst_net_pct": -100.0,
+              "best_trade": {
+                "pool": "EYno9s6ZiBiAtUroHRaWeAmStqzw4zo7XfhV8bTgio75",
+                "symbol": "Stimmy",
+                "net_pct": 3604066.17,
+                "gross_pct": 3699008.75
+              },
+              "worst_trade": {
+                "pool": "AeGCg7ZQV7QUJ9XTaZFbuURj7Kk4AXfyLkYeCeXXiq4Y",
+                "symbol": "GCCR",
+                "net_pct": -100.0,
+                "gross_pct": -100.0
+              }
+            }
+          },
+          "bias_gap_pp": {
+            "mark_to_last_trade": {
+              "mean_net_pp": -517878.1,
+              "mean_gross_pp": -531520.28
+            },
+            "zero_recovery": {
+              "mean_net_pp": -517878.1,
+              "mean_gross_pp": -531520.28
+            }
+          }
+        }
+      }
+    },
+    "strategy5_no_lookahead": {
+      "note": "Strategy 5 primary uses the literal rule (last daily candle with timestamp <= exit time); its close embeds up to ~24h of trading after a mid-day exit moment. This sensitivity uses the last daily candle strictly before the exit day instead.",
+      "s5_hold_7d": {
+        "full": {
+          "mark_to_last_trade": {
+            "pools_entered": 1014,
+            "unenterable": 0,
+            "no_exit_count": 634,
+            "no_exit_share_pct": 62.52,
+            "no_exec_exit_count": 634,
+            "no_exec_exit_share_pct": 62.52,
+            "censored_count": 974,
+            "censored_share_pct": 96.06,
+            "win_rate_pct": 4.34,
+            "median_gross_pct": 0.0,
+            "mean_gross_pct": 975145.41,
+            "mean_gross_pct_ex_best": 185230.86,
+            "median_net_pct": -2.57,
+            "mean_net_pct": 950114.43,
+            "mean_net_pct_ex_best": 180474.1,
+            "best_trade_share_of_total_net_pct": 81.02,
+            "total_net_usd": 963416032.02,
+            "total_net_pct_of_capital": 950114.43,
+            "pct_lost_over_99_pct": 1.68,
+            "best_net_pct": 780595770.76,
+            "worst_net_pct": -100.0,
+            "best_trade": {
+              "pool": "GB5HKFJ1VV4abjMte3ZEWHnTaFMviS8iSQhLuiPH495z",
+              "symbol": "DAO",
+              "net_pct": 780595770.76,
+              "gross_pct": 801158579.92
+            },
+            "worst_trade": {
+              "pool": "CLurNKjJrNhRHrbtzqjbkCsCfupnqfaCoM9G6TuZP9N7",
+              "symbol": "MINAJ",
+              "net_pct": -100.0,
+              "gross_pct": -100.0
+            }
+          },
+          "zero_recovery": {
+            "pools_entered": 1014,
+            "unenterable": 0,
+            "no_exit_count": 634,
+            "no_exit_share_pct": 62.52,
+            "no_exec_exit_count": 634,
+            "no_exec_exit_share_pct": 62.52,
+            "censored_count": 974,
+            "censored_share_pct": 96.06,
+            "win_rate_pct": 4.34,
+            "median_gross_pct": -100.0,
+            "mean_gross_pct": 975082.88,
+            "mean_gross_pct_ex_best": 185168.28,
+            "median_net_pct": -100.0,
+            "mean_net_pct": 950053.51,
+            "mean_net_pct_ex_best": 180413.12,
+            "best_trade_share_of_total_net_pct": 81.03,
+            "total_net_usd": 963354259.26,
+            "total_net_pct_of_capital": 950053.51,
+            "pct_lost_over_99_pct": 64.2,
+            "best_net_pct": 780595770.76,
+            "worst_net_pct": -100.0,
+            "best_trade": {
+              "pool": "GB5HKFJ1VV4abjMte3ZEWHnTaFMviS8iSQhLuiPH495z",
+              "symbol": "DAO",
+              "net_pct": 780595770.76,
+              "gross_pct": 801158579.92
+            },
+            "worst_trade": {
+              "pool": "9PXdR5QSWjTbrzpHQT3RmaKvDfX4w9AdU9vA1XEe7Bi1",
+              "symbol": "SCAT",
+              "net_pct": -100.0,
+              "gross_pct": -100.0
+            }
+          }
+        },
+        "survivors_only": {
+          "mark_to_last_trade": {
+            "pools_entered": 816,
+            "unenterable": 0,
+            "no_exit_count": 634,
+            "no_exit_share_pct": 77.7,
+            "no_exec_exit_count": 634,
+            "no_exec_exit_share_pct": 77.7,
+            "censored_count": 809,
+            "censored_share_pct": 99.14,
+            "win_rate_pct": 3.31,
+            "median_gross_pct": 0.0,
+            "mean_gross_pct": 227927.9,
+            "mean_gross_pct_ex_best": 168143.73,
+            "median_net_pct": -2.57,
+            "mean_net_pct": 222075.26,
+            "mean_net_pct_ex_best": 163825.53,
+            "best_trade_share_of_total_net_pct": 26.32,
+            "total_net_usd": 181213412.95,
+            "total_net_pct_of_capital": 222075.26,
+            "pct_lost_over_99_pct": 0.98,
+            "best_net_pct": 47695608.33,
+            "worst_net_pct": -100.0,
+            "best_trade": {
+              "pool": "AK9xmjQ5CSDGdCSJzWSpj9pkWR4MqhKb2fDAGVpxokT7",
+              "symbol": "ELF",
+              "net_pct": 47695608.33,
+              "gross_pct": 48952030.23
+            },
+            "worst_trade": {
+              "pool": "CLurNKjJrNhRHrbtzqjbkCsCfupnqfaCoM9G6TuZP9N7",
+              "symbol": "MINAJ",
+              "net_pct": -100.0,
+              "gross_pct": -100.0
+            }
+          },
+          "zero_recovery": {
+            "pools_entered": 816,
+            "unenterable": 0,
+            "no_exit_count": 634,
+            "no_exit_share_pct": 77.7,
+            "no_exec_exit_count": 634,
+            "no_exec_exit_share_pct": 77.7,
+            "censored_count": 809,
+            "censored_share_pct": 99.14,
+            "win_rate_pct": 3.31,
+            "median_gross_pct": -100.0,
+            "mean_gross_pct": 227850.21,
+            "mean_gross_pct_ex_best": 168065.94,
+            "median_net_pct": -100.0,
+            "mean_net_pct": 221999.56,
+            "mean_net_pct_ex_best": 163749.73,
+            "best_trade_share_of_total_net_pct": 26.33,
+            "total_net_usd": 181151640.2,
+            "total_net_pct_of_capital": 221999.56,
+            "pct_lost_over_99_pct": 78.68,
+            "best_net_pct": 47695608.33,
+            "worst_net_pct": -100.0,
+            "best_trade": {
+              "pool": "AK9xmjQ5CSDGdCSJzWSpj9pkWR4MqhKb2fDAGVpxokT7",
+              "symbol": "ELF",
+              "net_pct": 47695608.33,
+              "gross_pct": 48952030.23
+            },
+            "worst_trade": {
+              "pool": "9PXdR5QSWjTbrzpHQT3RmaKvDfX4w9AdU9vA1XEe7Bi1",
+              "symbol": "SCAT",
+              "net_pct": -100.0,
+              "gross_pct": -100.0
+            }
+          }
+        },
+        "bias_gap_pp": {
+          "mark_to_last_trade": {
+            "mean_net_pp": -728039.17,
+            "mean_gross_pp": -747217.51
+          },
+          "zero_recovery": {
+            "mean_net_pp": -728053.95,
+            "mean_gross_pp": -747232.67
+          }
+        }
+      }
+    },
+    "strategy5_token_consistent": {
+      "note": "Strategy 5 as specified mixes price series: entry from the birth pool's 5-min series, exit from token_daily (most liquid pool). Birth-pool and liquid-pool prices can disagree by orders of magnitude (pool '.' entered at $3.3e-09 in a birth pool that crashed 8,500x inside its creation bucket, while token_daily held $2.8e-05 \u2014 a +855,399% paper return that no trader could realise, since the birth pool never recovered). This sensitivity uses token_daily for BOTH entry (creation-day close) and exit, removing the cross-pool gap, AND applies the executable-price screen (entry day and exit day must each have traded >= $100). It buys at the end of the creation day, not at creation. Even token-consistent, the mark-to-last mean is still dust-driven: the top trade (Gold) exits on a day that traded $0.06 \u2014 see variant (b) and the ex-best mean.",
+      "s5_hold_7d_token_daily_entry": {
+        "full": {
+          "mark_to_last_trade": {
+            "pools_entered": 731,
+            "unenterable": 283,
+            "no_exit_count": 0,
+            "no_exit_share_pct": 0.0,
+            "no_exec_exit_count": 49,
+            "no_exec_exit_share_pct": 6.7,
+            "censored_count": 700,
+            "censored_share_pct": 95.76,
+            "win_rate_pct": 2.46,
+            "median_gross_pct": 0.0,
+            "mean_gross_pct": 875.76,
+            "mean_gross_pct_ex_best": 0.28,
+            "median_net_pct": -2.57,
+            "mean_net_pct": 850.72,
+            "mean_net_pct_ex_best": -2.29,
+            "best_trade_share_of_total_net_pct": 100.27,
+            "total_net_usd": 621876.71,
+            "total_net_pct_of_capital": 850.72,
+            "pct_lost_over_99_pct": 0.41,
+            "best_net_pct": 623548.13,
+            "worst_net_pct": -100.0,
+            "best_trade": {
+              "pool": "38Xzs8cX9xBq3qwk5neSHBUKYKS6gxYZA4Aa3QRAaa9P",
+              "symbol": "Gold",
+              "net_pct": 623548.13,
+              "gross_pct": 639976.55
+            },
+            "worst_trade": {
+              "pool": "BeJ5DSbm5XBJMKbjpfLBDqzBx84JEWVHZAaRrgQgb51",
+              "symbol": "GORF",
+              "net_pct": -100.0,
+              "gross_pct": -100.0
+            }
+          },
+          "zero_recovery": {
+            "pools_entered": 731,
+            "unenterable": 283,
+            "no_exit_count": 0,
+            "no_exit_share_pct": 0.0,
+            "no_exec_exit_count": 49,
+            "no_exec_exit_share_pct": 6.7,
+            "censored_count": 700,
+            "censored_share_pct": 95.76,
+            "win_rate_pct": 1.09,
+            "median_gross_pct": 0.0,
+            "mean_gross_pct": -5.49,
+            "mean_gross_pct_ex_best": -6.9,
+            "median_net_pct": -2.57,
+            "mean_net_pct": -7.92,
+            "mean_net_pct_ex_best": -9.29,
+            "best_trade_share_of_total_net_pct": -17.17,
+            "total_net_usd": -5787.61,
+            "total_net_pct_of_capital": -7.92,
+            "pct_lost_over_99_pct": 6.7,
+            "best_net_pct": 993.62,
+            "worst_net_pct": -100.0,
+            "best_trade": {
+              "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+              "symbol": "NO DEAL",
+              "net_pct": 993.62,
+              "gross_pct": 1022.43
+            },
+            "worst_trade": {
+              "pool": "AAcrgCVUeRSfCm5Beqr3mv2nZBEECRowh8ZppxkPUhiq",
+              "symbol": "ZCAN",
+              "net_pct": -100.0,
+              "gross_pct": -100.0
+            }
+          }
+        },
+        "survivors_only": {
+          "mark_to_last_trade": {
+            "pools_entered": 586,
+            "unenterable": 230,
+            "no_exit_count": 0,
+            "no_exit_share_pct": 0.0,
+            "no_exec_exit_count": 35,
+            "no_exec_exit_share_pct": 5.97,
+            "censored_count": 580,
+            "censored_share_pct": 98.98,
+            "win_rate_pct": 2.22,
+            "median_gross_pct": 0.0,
+            "mean_gross_pct": 1092.6,
+            "mean_gross_pct_ex_best": 0.49,
+            "median_net_pct": -2.57,
+            "mean_net_pct": 1061.99,
+            "mean_net_pct_ex_best": -2.09,
+            "best_trade_share_of_total_net_pct": 100.2,
+            "total_net_usd": 622327.72,
+            "total_net_pct_of_capital": 1061.99,
+            "pct_lost_over_99_pct": 0.51,
+            "best_net_pct": 623548.13,
+            "worst_net_pct": -100.0,
+            "best_trade": {
+              "pool": "38Xzs8cX9xBq3qwk5neSHBUKYKS6gxYZA4Aa3QRAaa9P",
+              "symbol": "Gold",
+              "net_pct": 623548.13,
+              "gross_pct": 639976.55
+            },
+            "worst_trade": {
+              "pool": "BeJ5DSbm5XBJMKbjpfLBDqzBx84JEWVHZAaRrgQgb51",
+              "symbol": "GORF",
+              "net_pct": -100.0,
+              "gross_pct": -100.0
+            }
+          },
+          "zero_recovery": {
+            "pools_entered": 586,
+            "unenterable": 230,
+            "no_exit_count": 0,
+            "no_exit_share_pct": 0.0,
+            "no_exec_exit_count": 35,
+            "no_exec_exit_share_pct": 5.97,
+            "censored_count": 580,
+            "censored_share_pct": 98.98,
+            "win_rate_pct": 1.19,
+            "median_gross_pct": 0.0,
+            "mean_gross_pct": -4.39,
+            "mean_gross_pct_ex_best": -6.15,
+            "median_net_pct": -2.57,
+            "mean_net_pct": -6.85,
+            "mean_net_pct_ex_best": -8.56,
+            "best_trade_share_of_total_net_pct": -24.76,
+            "total_net_usd": -4012.57,
+            "total_net_pct_of_capital": -6.85,
+            "pct_lost_over_99_pct": 5.97,
+            "best_net_pct": 993.62,
+            "worst_net_pct": -100.0,
+            "best_trade": {
+              "pool": "85S3rr1yEBmsnhr8Dh87aRfvK7X41v9rwWdYdKHQJHae",
+              "symbol": "NO DEAL",
+              "net_pct": 993.62,
+              "gross_pct": 1022.43
+            },
+            "worst_trade": {
+              "pool": "AAcrgCVUeRSfCm5Beqr3mv2nZBEECRowh8ZppxkPUhiq",
+              "symbol": "ZCAN",
+              "net_pct": -100.0,
+              "gross_pct": -100.0
+            }
+          }
+        },
+        "bias_gap_pp": {
+          "mark_to_last_trade": {
+            "mean_net_pp": 211.27,
+            "mean_gross_pp": null
+          },
+          "zero_recovery": {
+            "mean_net_pp": 1.07,
+            "mean_gross_pp": null
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Honest Solana Backtester — Results</title>
+<style>
+  :root { --ink:#1a1a1a; --muted:#5a5a5a; --line:#ddd; --red:#a40000;
+           --redbg:#fdeeee; --amberbg:#fff6e0; --green:#0b6e2f; --bg:#fff; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;
+         color:var(--ink); background:var(--bg); line-height:1.55; }
+  main { max-width:960px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:1.9rem; line-height:1.2; margin:0 0 8px; }
+  h2 { font-size:1.35rem; margin:2.2rem 0 .6rem; border-bottom:2px solid var(--ink); padding-bottom:4px; }
+  h3 { font-size:1.1rem; margin:1.4rem 0 .4rem; }
+  p { margin:.55rem 0; }
+  .lede { font-size:1.1rem; color:var(--muted); margin:0 0 1.2rem; }
+  .meta { font-size:.9rem; color:var(--muted); }
+  .headline { background:var(--redbg); border:2px solid var(--red); border-radius:8px;
+              padding:16px 20px; margin:1.4rem 0; }
+  .headline h2 { border:none; margin:0 0 .4rem; color:var(--red); font-size:1.25rem; }
+  .headline p { margin:.4rem 0; }
+  .headline .big { font-size:1.25rem; font-weight:700; }
+  .callout { background:var(--amberbg); border-left:4px solid #d9a400; padding:12px 16px; margin:1rem 0; }
+  .table-wrap { overflow-x:auto; margin:.6rem 0 1rem; }
+  table { border-collapse:collapse; width:100%; font-size:.88rem; }
+  th, td { border:1px solid var(--line); padding:5px 7px; text-align:right; white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; white-space:normal; }
+  thead th { background:#f2f2f2; font-weight:700; }
+  tbody tr:nth-child(even) { background:#fafafa; }
+  td.gap { font-weight:700; }
+  .neg { color:var(--red); }
+  ul { margin:.4rem 0 .8rem; padding-left:1.3rem; }
+  li { margin:.3rem 0; }
+  .facts { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:10px; margin:1rem 0; }
+  .fact { border:1px solid var(--line); border-radius:8px; padding:12px 14px; }
+  .fact .n { font-size:1.5rem; font-weight:800; line-height:1.1; }
+  .fact .l { font-size:.88rem; color:var(--muted); margin-top:2px; }
+  code { background:#f2f2f2; padding:1px 5px; border-radius:4px; font-size:.88em; }
+  footer { margin-top:3rem; border-top:1px solid var(--line); padding-top:1rem;
+           font-size:.88rem; color:var(--muted); }
+  .small { font-size:.88rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>Buying every new Solana pool loses money. The charts just hide the dead ones.</h1>
+<p class="lede">A birth-cohort backtest of buy-at-creation strategies on 1,014 Solana pools &mdash;
+every pool born in the intake windows, dead and rugged ones included &mdash; so the
+survivorship bias is measured, not assumed away.</p>
+<p class="meta">Frozen at observation end: 2026-12-10 22:51 WAT &middot; Equal weight, $100 per entered pool &middot;
+Costs: 0.3% fee + 1% slippage per side &middot; Generated from
+<code>results/results.json</code> by <code>src/build_page.py</code> &mdash; re-run the engine,
+re-run the script, same page.</p>
+
+<section class="headline">
+<h2>The honest headline</h2>
+<p class="big">The typical trade loses in every strategy.</p>
+<p>The median net return is <strong>-2.57%</strong> &mdash; exactly the
+round-trip trading cost &mdash; in all five strategies, because the median position never trades
+again after entry (or never moves). Win rates are 8.19%&ndash;11.74%.
+Roughly 9 in 10 buy-at-creation bets lose money.</p>
+<p>The positive means are a mirage. Strategy 1 (hold 24h) reports a mean net return of
+<strong>+1,240.22%</strong> &mdash; but one trade, 0xTraction, is
+<strong>99.33%</strong> of the strategy&rsquo;s entire total
+return. Remove that single trade and the mean is +8.26% (mark-to-last)
+and -38.39% (zero-recovery). Strategy 5&rsquo;s mean of
+<strong>+1,461,186,885.07%</strong> is not a return at all: it is a cross-pool
+measurement artifact (see below).</p>
+</section>
+
+<h2>The cohort</h2>
+<div class="facts">
+  <div class="fact"><div class="n">1,014</div><div class="l">pools in the birth cohort</div></div>
+  <div class="fact"><div class="n">816 (80.47%)</div><div class="l">survivors &mdash; traded on 9&ndash;10 Dec 2026</div></div>
+  <div class="fact"><div class="n">198 (19.53%)</div><div class="l">dead by the 9&ndash;10 Dec definition</div></div>
+  <div class="fact"><div class="n">42 of 240</div><div class="l">pools aged &ge;48h survived (17.5%) &mdash; 82.5% of them are dead</div></div>
+  <div class="fact"><div class="n">47.73%</div><div class="l">of pools traded only in their creation bucket, never again</div></div>
+  <div class="fact"><div class="n">&asymp;1.2 min</div><div class="l">median lifetime (last trade minus creation: 0.0192h)</div></div>
+</div>
+<p><strong>Read the survivor split with the age skew in mind.</strong> Every pool created on
+9&ndash;10 Dec is a &ldquo;survivor&rdquo; by definition (it traded on its creation day), and
+774 of the 1,014 pools are under 48h old. Among pools old enough to have
+had time to die &mdash; aged &ge;48h &mdash; only 17.5% survived.
+The 80.5% headline survivor rate is mostly youth, not health.</p>
+
+<h3>Survivor rate by pool age</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>Pool age at observation end</th><th>Survivors</th><th>Total pools</th><th>Survivor rate</th></tr></thead>
+<tbody><tr><td>0-1h</td><td>116</td><td>116</td><td>100.0%</td></tr><tr><td>1-2h</td><td>120</td><td>120</td><td>100.0%</td></tr><tr><td>2-4h</td><td>119</td><td>119</td><td>100.0%</td></tr><tr><td>4-8h</td><td>99</td><td>99</td><td>100.0%</td></tr><tr><td>8-12h</td><td>80</td><td>80</td><td>100.0%</td></tr><tr><td>12-24h</td><td>100</td><td>100</td><td>100.0%</td></tr><tr><td>24-36h</td><td>60</td><td>60</td><td>100.0%</td></tr><tr><td>36-48h</td><td>80</td><td>80</td><td>100.0%</td></tr><tr><td>48-72h</td><td>24</td><td>80</td><td>30.0%</td></tr><tr><td>72-96h</td><td>3</td><td>40</td><td>7.5%</td></tr><tr><td>96-120h</td><td>5</td><td>40</td><td>12.5%</td></tr><tr><td>120-168h</td><td>3</td><td>40</td><td>7.5%</td></tr><tr><td>168-240h</td><td>1</td><td>20</td><td>5.0%</td></tr><tr><td>240-336h</td><td>6</td><td>20</td><td>30.0%</td></tr></tbody></table></div>
+
+<p>Lifetime distribution (last observed trade minus creation): 473 pools
+last traded in their creation bucket only; 344 within 1h; 136 within
+1&ndash;24h; 23 within 24&ndash;48h; 38 after 48h.
+Entry: 1,007 pools entered at the creation bucket&rsquo;s close,
+7 at a later bucket, 0 unenterable.
+Median real 5-minute candles per pool: 2.
+24,215 of 28,763 returned 5-min rows are
+zero-volume flat filler candles, not trades.</p>
+
+<h2>Full cohort vs survivors only &mdash; the bias, measured</h2>
+<p>Every strategy is computed twice: once on the full birth cohort (the honest number) and once
+on survivors only (what a chart that only shows tokens still trading would suggest). The bias
+gap is the survivors-only mean net return minus the full-cohort mean net return, in percentage
+points. All five strategies entered all 1,014 pools (0 unenterable). Two exit valuations are
+shown: (a) values a position with no trade after entry at its entry price; (b) values it at $0.</p>
+
+<h3>(a) Mark-to-last-trade</h3>
+<p class="small">A position with no trade after entry is valued at its entry price.</p>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>No exit trade</th><th>Win rate</th><th>Median net</th><th>Mean net<br>(full cohort)</th><th>Mean net ex-best<br>(full cohort)</th><th>Mean net<br>(survivors only)</th><th>Bias gap</th></tr></thead><tbody><tr><td><strong>Hold 24h</strong></td><td>485 (47.83%)</td><td>8.19%</td><td>-2.57%</td><td>+1,240.22%</td><td>+8.26%</td><td>+1,544.32%</td><td class="gap">+304.10 pp</td></tr><tr><td><strong>Take-profit +50%</strong></td><td>485 (47.83%)</td><td>10.36%</td><td>-2.57%</td><td>+10.49%</td><td>-4.60%</td><td>+15.12%</td><td class="gap">+4.63 pp</td></tr><tr><td><strong>Stop-loss −25%</strong></td><td>485 (47.83%)</td><td>8.19%</td><td>-2.57%</td><td>+1,240.87%</td><td>+8.91%</td><td>+1,544.99%</td><td class="gap">+304.12 pp</td></tr><tr><td><strong>Hold 48h</strong></td><td>485 (47.83%)</td><td>8.19%</td><td>-2.57%</td><td>+1,241.61%</td><td>+9.64%</td><td>+1,546.10%</td><td class="gap">+304.49 pp</td></tr><tr><td><strong>Hold 7 days</strong></td><td>0 (0.00%)</td><td>11.74%</td><td>-2.57%</td><td>+1,461,186,885.07%</td><td>+3,307,518.52%</td><td>+1,814,781,003.49%</td><td class="gap">+353,594,118.42 pp</td></tr></tbody></table></div>
+
+<h3>(b) Zero-recovery (conservative)</h3>
+<p class="small">A position with no trade after entry is valued at $0.</p>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>No exit trade</th><th>Win rate</th><th>Median net</th><th>Mean net<br>(full cohort)</th><th>Mean net ex-best<br>(full cohort)</th><th>Mean net<br>(survivors only)</th><th>Bias gap</th></tr></thead><tbody><tr><td><strong>Hold 24h</strong></td><td>485 (47.83%)</td><td>8.19%</td><td>-99.24%</td><td>+1,193.62%</td><td>-38.39%</td><td>+1,496.44%</td><td class="gap">+302.82 pp</td></tr><tr><td><strong>Take-profit +50%</strong></td><td>485 (47.83%)</td><td>10.36%</td><td>-99.07%</td><td>-36.11%</td><td>-51.24%</td><td>-32.76%</td><td class="gap">+3.35 pp</td></tr><tr><td><strong>Stop-loss −25%</strong></td><td>485 (47.83%)</td><td>8.19%</td><td>-99.19%</td><td>+1,194.27%</td><td>-37.74%</td><td>+1,497.11%</td><td class="gap">+302.84 pp</td></tr><tr><td><strong>Hold 48h</strong></td><td>485 (47.83%)</td><td>8.19%</td><td>-99.34%</td><td>+1,195.00%</td><td>-37.00%</td><td>+1,498.22%</td><td class="gap">+303.22 pp</td></tr><tr><td><strong>Hold 7 days</strong></td><td>0 (0.00%)</td><td>11.74%</td><td>-2.57%</td><td>+1,461,186,885.07%</td><td>+3,307,518.52%</td><td>+1,814,781,003.49%</td><td class="gap">+353,594,118.42 pp</td></tr></tbody></table></div>
+
+<div class="callout"><p><strong>The headline comparison, strategy 1 (hold 24h), mark-to-last-trade:</strong>
+survivors-only mean +1,544.32% vs full-cohort
+mean +1,240.22% &mdash; a bias gap of
+<strong>+304.10 pp</strong> from dropping the dead.
+Dropping dead pools inflates the 24h mean by about a quarter of its own size, and the
+inflation is the same story in strategies 3 and 4
+(+304.12 pp and
++304.49 pp). Take-profit
+caps the upside, so its bias gap is small
+(+4.63 pp) &mdash;
+it also caps the only source of positive mean return.</p>
+<p><strong>And the bias flips for strategy 5.</strong> On executable prices (below), the 7-day
+bias gap is -1,831.27 pp &mdash;
+negative. The biggest 7-day pumps had already died by 9&ndash;10 Dec, so restricting to
+survivors <em>understates</em> the 7-day return. Either way, the survivors-only view is not
+the strategy&rsquo;s return. We show the flip because hiding it would be cherry-picking.</p></div>
+
+<h2>Why the naive mean lies</h2>
+<h3>One trade: 0xTraction (+1,249,219.33%)</h3>
+<p>Strategy 1&rsquo;s mean net return of +1,240.22% is 0xTraction.
+Its exit printed $2.29 on $5,353 of volume after the token traded at $0.0002&ndash;$0.0004 &mdash;
+a 7,000&times; single-bucket jump that contradicts the token&rsquo;s own fully-diluted valuation
+at intake ($251,663, implying &asymp;$0.00025). One trade is
+99.33% of the strategy&rsquo;s total net return
+($1,257,584 on $100 per pool). Excluding it, the mean is
++8.26% (mark-to-last) and -38.39%
+(zero-recovery). The same trade props up strategies 3 and 4: their ex-best means are
++8.91% and
++9.64% (mark-to-last).</p>
+
+<h3>Dust prints: Boepln (+15,295.39%)</h3>
+<p>Boepln&rsquo;s last trade printed $2.04 on <strong>$0.42 of volume</strong>
+(entry $0.0129). You cannot sell $100 into a $0.42 print. Yet that print is the best trade
+in strategy 2, where it is 143.76%
+of the total net return &mdash; more than the whole strategy&rsquo;s profit. Excluding it,
+strategy 2&rsquo;s mean is -4.60%
+(mark-to-last) and -51.24%
+(zero-recovery). Several pools have dust entries too: 22 pools entered on under $0.01
+of volume in their entry bucket (e.g. DAO entered at $2.58e-11 on $0.005 of volume, while its
+daily exit price is $0.000207).</p>
+
+<h3>Strategy 5&rsquo;s mean is a cross-pool artifact</h3>
+<p>Strategy 5 mixes price series: entry from the birth pool&rsquo;s 5-minute series, exit from
+<code>token_daily</code> (the most liquid pool for the token). Birth-pool and liquid-pool prices
+can disagree by orders of magnitude. Pool &ldquo;.&rdquo; entered at $3.3e-09 in a birth pool that
+crashed 8,500&times; inside its creation bucket, while <code>token_daily</code> held $2.8e-05 &mdash;
+a +855,399% paper return no trader could realise, because the birth pool never recovered.
+The honest 7-day read is the token-consistent sensitivity below, where entry and exit both
+come from <code>token_daily</code>.</p>
+
+<h3>Strategy 5, token-consistent (entry and exit both from token_daily, executable prices)</h3>
+<div class="table-wrap"><table>
+<thead><tr><th>View</th><th>Entered</th><th>Mean (a)</th><th>Ex-best (a)</th>
+<th>Median (a)</th><th>Win (a)</th><th>Mean (b)</th><th>Ex-best (b)</th>
+<th>Median (b)</th><th>Win (b)</th></tr></thead>
+<tbody><tr><td><strong>Full cohort</strong></td><td>731</td><td>+850.72%</td><td>-2.29%</td><td>-2.57%</td><td>2.46%</td><td>-7.92%</td><td>-9.29%</td><td>-2.57%</td><td>1.09%</td></tr><tr><td><strong>Survivors only</strong></td><td>586</td><td>+1,061.99%</td><td>-2.09%</td><td>-2.57%</td><td>2.22%</td><td>-6.85%</td><td>-8.56%</td><td>-2.57%</td><td>1.19%</td></tr></tbody></table></div>
+<p>Token-consistent, the 7-day hold&rsquo;s realisable (zero-recovery) mean is
+<strong>-7.92%</strong>, ex-best -9.29%,
+median -2.57%, win rate 1.09% &mdash; it loses
+like everything else. 731 pools entered
+(283 unenterable); survivors-only
+586 entered
+(230 unenterable). Its mark-to-last
+mean (+850.72%) is still one dust print: Gold exits on a day that traded
+$0.06; excluding it the mark-to-last mean is -2.29%. The
+token-consistent bias gap is +211.27 pp (mark-to-last) and +1.07 pp (zero-recovery).</p>
+
+<h2>What a real trader would have made</h2>
+<p>The tables above follow the task specification exactly: any trade, however small, counts as a
+price. A real trader cannot buy or sell $100 at a $0.42 print. The executable-price sensitivity
+counts only candles that traded at least the $100 position size as prices you could trade at.
+698 pools entered;
+316 pools have no executable
+entry at all and are excluded here.</p>
+
+<h3>Executable prices only &mdash; zero-recovery (b): the realisable number</h3>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>Uninvestable<br>at entry</th><th>No liquid exit</th><th>Win rate</th><th>Median net</th><th>Mean net<br>(full cohort)</th><th>Mean net ex-best<br>(full cohort)</th><th>Mean net<br>(survivors only)</th><th>Bias gap</th></tr></thead><tbody><tr><td><strong>Hold 24h</strong></td><td>316</td><td>591 (84.67%)</td><td>6.59%</td><td>-100.00%</td><td>+1,708.73%</td><td>-81.10%</td><td>+2,170.37%</td><td class="gap">+461.64 pp</td></tr><tr><td><strong>Take-profit +50%</strong></td><td>316</td><td>570 (81.66%)</td><td>9.74%</td><td>-100.00%</td><td>-75.57%</td><td>-76.97%</td><td>-75.56%</td><td class="gap">+0.01 pp</td></tr><tr><td><strong>Stop-loss −25%</strong></td><td>316</td><td>532 (76.22%)</td><td>6.59%</td><td>-100.00%</td><td>+1,711.49%</td><td>-78.33%</td><td>+2,173.40%</td><td class="gap">+461.91 pp</td></tr><tr><td><strong>Hold 48h</strong></td><td>316</td><td>594 (85.10%)</td><td>6.73%</td><td>-100.00%</td><td>+1,708.64%</td><td>-81.19%</td><td>+2,170.08%</td><td class="gap">+461.44 pp</td></tr><tr><td><strong>Hold 7 days</strong></td><td>316</td><td>62 (8.88%)</td><td>8.88%</td><td>-2.57%</td><td>+4,119.66%</td><td>+2,333.29%</td><td>+2,288.39%</td><td class="gap">-1,831.27 pp</td></tr></tbody></table></div>
+<p>Excluding the single 0xTraction trade, every 24h/48h hold averages about
+&minus;77% to &minus;81% realisable: strategy 1 -81.10%, take-profit
+-76.97%, stop-loss -78.33%,
+hold 48h -81.19%. The median realisable outcome is
+<strong>-100.00%</strong>: most positions have no liquid exit at all
+(591 of
+698 in strategy 1). The raw
+zero-recovery means look positive only because 0xTraction is still in them.</p>
+
+<h3>Executable prices only &mdash; mark-to-last-trade (a)</h3>
+<div class="table-wrap"><table><thead><tr><th>Strategy</th><th>Uninvestable<br>at entry</th><th>No liquid exit</th><th>Win rate</th><th>Median net</th><th>Mean net<br>(full cohort)</th><th>Mean net ex-best<br>(full cohort)</th><th>Mean net<br>(survivors only)</th><th>Bias gap</th></tr></thead><tbody><tr><td><strong>Hold 24h</strong></td><td>316</td><td>591 (84.67%)</td><td>9.17%</td><td>-2.57%</td><td>+1,803.29%</td><td>+13.60%</td><td>+2,272.80%</td><td class="gap">+469.51 pp</td></tr><tr><td><strong>Take-profit +50%</strong></td><td>316</td><td>570 (81.66%)</td><td>11.46%</td><td>-2.57%</td><td>+17.22%</td><td>-4.70%</td><td>+24.64%</td><td class="gap">+7.42 pp</td></tr><tr><td><strong>Stop-loss −25%</strong></td><td>316</td><td>532 (76.22%)</td><td>9.17%</td><td>-2.57%</td><td>+1,803.86%</td><td>+14.17%</td><td>+2,273.43%</td><td class="gap">+469.57 pp</td></tr><tr><td><strong>Hold 48h</strong></td><td>316</td><td>594 (85.10%)</td><td>9.31%</td><td>-2.57%</td><td>+1,803.11%</td><td>+13.41%</td><td>+2,272.58%</td><td class="gap">+469.47 pp</td></tr><tr><td><strong>Hold 7 days</strong></td><td>316</td><td>62 (8.88%)</td><td>9.74%</td><td>-2.57%</td><td>+4,125.16%</td><td>+2,338.80%</td><td>+2,293.08%</td><td class="gap">-1,832.08 pp</td></tr></tbody></table></div>
+<p class="small">Variant (a) still books dust prints, so Boepln&rsquo;s $0.42 print
+still props up these means. Read (b) for what could actually be realised.</p>
+
+<h2>Censoring: most holds never finished</h2>
+<p>Most pools are so young that their 24h / 48h / 7d hold window runs past the observation end,
+so their exit is the last observed trade, not a true end-of-hold price. Censored share of the
+full cohort: strategy 1 634 (62.52%), strategy 4
+774
+(76.33%), strategy 5
+974 (96.06%). The fully-observed subset &mdash;
+pools whose hold window actually ended before the observation end &mdash; is the cleaner read
+on the hold strategies, at the cost of a smaller, older sample.</p>
+<h3>Fully-observed holds only (primary prices)</h3><div class="table-wrap"><table><thead><tr><th>Strategy</th><th>Entered</th><th>Mean net (a)</th><th>Median net (a)</th><th>Win rate (a)</th><th>Mean net (b)</th><th>Median net (b)</th></tr></thead><tbody><tr><td><strong>Hold 24h</strong></td><td>380</td><td>+30.91%</td><td>-2.57%</td><td>8.95%</td><td>-11.14%</td><td>-95.71%</td></tr><tr><td><strong>Take-profit +50%</strong></td><td>380</td><td>+36.39%</td><td>-2.57%</td><td>11.84%</td><td>-5.66%</td><td>-91.90%</td></tr><tr><td><strong>Stop-loss −25%</strong></td><td>380</td><td>+31.72%</td><td>-2.57%</td><td>8.95%</td><td>-10.33%</td><td>-94.95%</td></tr><tr><td><strong>Hold 48h</strong></td><td>240</td><td>-12.94%</td><td>-2.57%</td><td>9.17%</td><td>-48.67%</td><td>-84.48%</td></tr><tr><td><strong>Hold 7 days</strong></td><td>40</td><td>+20,809.43%</td><td>-12.26%</td><td>5.00%</td><td>+20,809.43%</td><td>-12.26%</td></tr></tbody></table></div>
+<p class="small">Even fully observed, the 24h holds&rsquo; zero-recovery means are negative
+(strategy 1 -11.14%, take-profit
+-5.66%), and the 48h hold is
+-48.67%. Strategy 5&rsquo;s fully-observed
+mean (+20,809.43%) is still the cross-pool
+artifact &mdash; the token-consistent table above is the honest 7-day read.</p>
+<h3>Fully-observed holds only (executable prices)</h3><div class="table-wrap"><table><thead><tr><th>Strategy</th><th>Entered</th><th>Mean net (a)</th><th>Median net (a)</th><th>Win rate (a)</th><th>Mean net (b)</th><th>Median net (b)</th></tr></thead><tbody><tr><td><strong>Hold 24h</strong></td><td>275</td><td>+41.18%</td><td>-2.57%</td><td>9.45%</td><td>-79.86%</td><td>-100.00%</td></tr><tr><td><strong>Take-profit +50%</strong></td><td>275</td><td>+48.12%</td><td>-2.57%</td><td>12.73%</td><td>-71.96%</td><td>-100.00%</td></tr><tr><td><strong>Stop-loss −25%</strong></td><td>275</td><td>+41.94%</td><td>-2.57%</td><td>9.45%</td><td>-77.11%</td><td>-100.00%</td></tr><tr><td><strong>Hold 48h</strong></td><td>178</td><td>-15.74%</td><td>-2.73%</td><td>10.67%</td><td>-75.51%</td><td>-100.00%</td></tr><tr><td><strong>Hold 7 days</strong></td><td>31</td><td>+26,855.59%</td><td>-14.45%</td><td>6.45%</td><td>+26,834.60%</td><td>-25.28%</td></tr></tbody></table></div>
+
+<h2>Methodology</h2>
+<ul>
+<li><strong>Cohort.</strong> 1,014 Solana pools captured by birth cohort (newest-first intake
+windows) and frozen locally at 2026-12-10 22:51 WAT. 961 distinct base tokens across the
+1,014 pools; 31 tokens appear in 2&ndash;3 pools each (84 pools).</li>
+<li><strong>Survivor definition.</strong> token_daily has a candle dated 2026-12-09 or 2026-12-10 with volume &gt; 0; everything else is DEAD.</li>
+<li><strong>Entry.</strong> Close of the first 5-minute bucket with a real trade (volume &gt; 0), on the 576-bucket grid starting at pool_created_at aligned to the 5-min grid; the bucket containing pool creation counts. A pool with no 5-min trade at all is unenterable.</li>
+<li><strong>Exit.</strong> Exit at the last traded close at or before the exit time. Variant (a) mark-to-last-trade values a position with no trade after entry at its entry price; variant (b) zero-recovery values it at 0.</li>
+<li><strong>Costs.</strong> 0.3% fee per side + 1% slippage per side (buy x1.013, sell x0.987), applied identically to both cohort views. Gross and net returns reported.</li>
+<li><strong>Position sizing.</strong> Equal weight, $100 notional per entered pool.</li>
+<li><strong>Grid expansion.</strong> 576 five-minute buckets starting at pool_created_at (aligned to the 5-min grid); missing buckets filled with the previous real close, volume 0.; 579,519 filled
+buckets out of 584,064. Zero-volume flat candles returned by the API inside
+a page are filler, not trades; a real trade is volume &gt; 0. Filled buckets carry the last real
+close, so scanning real candles gives identical entry / take-profit / stop-loss / exit prices
+to scanning the expanded grid. 3 pools have real
+candles beyond the grid (3 candles).</li>
+<li><strong>Censoring.</strong> Scheduled exit time falls after the observation end; the position is exited at the last traded close observed before the observation end. Strategy 5 pools younger than 7 days exit at the observation end.</li>
+<li><strong>Win rate.</strong> Share of entered positions with net return &gt; 0.</li>
+<li><strong>Executable-price sensitivity.</strong> Only candles with USD volume &ge; $100 (the
+position size) count as executable prices; entry is the first such candle (creation bucket
+onward); take-profit / stop-loss trigger only on &ge; $100 candles.</li>
+<li><strong>Strict-entry sensitivity.</strong> First real candle with timestamp &ge;
+pool_created_at, excluding the creation bucket: 483 pools become
+unenterable &mdash; their only trade sits in the creation bucket.</li>
+<li><strong>Strategy 5 no-lookahead sensitivity.</strong> Last daily candle strictly before the
+exit day instead of the exit-day close: full-cohort mean net +950,114.43%
+(a) / +950,053.51% (b); survivors-only
++222,075.26% (a). Only 40
+pools are old enough for a full 7-day hold.</li>
+</ul>
+
+<h2>Limits &mdash; read before quoting this page</h2>
+<ul>
+<li><strong>Stated sample, not a census.</strong> 1,014 pools from newest-first intake windows;
+oldest windows under-represent deaths because discovery sheds dead pools as they age.</li>
+<li><strong>No historical liquidity.</strong> Entry liquidity comes only from the intake snapshot,
+not from a historical liquidity series.</li>
+<li><strong>Candles, not ticks.</strong> 5-minute and daily candles, not tick data; intraday fills
+inside a candle are approximations.</li>
+<li><strong>Lookahead in exits.</strong> 5-minute candles are bucket-start timestamped; a
+bucket&rsquo;s close is realised up to 5 minutes after its timestamp, so up to 5 minutes of
+lookahead is embedded in 5-minute exits (negligible). Strategy 5 daily exits embed up to
+&asymp;24h of lookahead (exit-day close); the no-lookahead sensitivity above bounds it.</li>
+<li><strong>Entry assumes a fill.</strong> Buying at the creation bucket&rsquo;s close assumes you
+can buy at that close &asymp;5 minutes after creation; real fills on a minutes-old pool would
+face wider spreads and failed transactions than the assumed 1% slippage.</li>
+<li><strong>Lifetimes are lower bounds.</strong> They use candle timestamps (bucket/day starts);
+pools whose last activity is only visible in daily candles may have lived longer.</li>
+<li><strong>Costs are assumptions</strong> (0.3% fee + 1% slippage per side), not measured fills.</li>
+<li><strong>Paper simulation only.</strong> No trades are executed and no funds move.</li>
+<li><strong>Data quirks.</strong> 2 pools have a <code>token_daily</code> series starting the
+day before creation; 2 pools have base token SOL (entry prices $57 and $72) &mdash;
+SOL-priced pools, not memecoins &mdash; kept in the cohort as sampled.
+<code>token_daily</code> follows the most liquid pool; for a few tokens it ends earlier than the
+birth-pool daily series.</li>
+</ul>
+
+<footer>
+<p><strong>Data by CoinGecko.</strong> Price and pool data by CoinGecko (Pro API,
+<code>pro-api.coingecko.com</code>). Cohort intake via CoinGecko&rsquo;s on-chain megafilter;
+price history via the OHLCV endpoint.</p>
+<p>Reproducibility: every number in <code>results/results.json</code> is recomputable from the local
+data by running <code>python3 src/engine.py</code> from the project root. No API calls are made.
+This page is generated from that file by <code>python3 src/build_page.py</code>; no figure on it
+is typed by hand.</p>
+<p>Built for the CoinGecko &times; Superteam Long Tail hackathon, Trading &amp; Financial Markets track.</p>
+</footer>
+
+</main>
+</body>
+</html>

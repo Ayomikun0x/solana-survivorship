@@ -1,0 +1,33 @@
+# Demo narration v2 — Honest Solana Backtester
+# One section per slide. Numbers are spoken as words for TTS.
+# All figures trace to results/results.json and results/summary.md.
+
+## 1 — Title
+Most Solana backtests lie. Not on purpose. They only test the tokens that are still alive.
+
+## 2 — The lie
+Picture this. You buy one hundred new tokens. Within days, eight in ten of them are dead, and they vanish from every chart. When someone backtests later, they test only the twenty that survived. The strategy looks like a winner. It was not.
+
+## 3 — Method, part 1
+We built a backtester that refuses to do that. We captured one thousand and fourteen Solana pools at launch and froze the list, so dead pools cannot drop out later. Then we pulled their full price history from the CoinGecko API. Five-minute candles for the first forty-eight hours, daily candles for their whole life.
+
+## 4 — Method, part 2
+Then we ran five simple strategies. Hold a day. Sell at plus fifty percent. Stop out at minus twenty-five. Hold two days. Hold seven. And we ran every strategy twice. Once on the full cohort, dead pools included. And once on the survivors only.
+
+## 5 — The cohort
+Here is what a thousand and fourteen newborn pools really look like. Almost half never traded again after the five minutes they were born in. The median pool lived about one minute. Of the pools old enough to have had time to die, only seventeen point five percent were still alive.
+
+## 6 — The typical trade
+Now the results. In every strategy, the typical trade loses. The median return is minus two point six percent in all five, which is exactly the cost of trading. Only eight to twelve percent of trades win. Nine out of ten bets lose money.
+
+## 7 — The mirage
+The big averages you see in most backtests are a mirage. The hold-for-a-day strategy averages plus one thousand two hundred and forty percent. But ninety-nine percent of that is a single trade. Without it, the average is plus eight percent. One trade gained fifteen thousand percent on forty-two cents of volume. You cannot sell a hundred dollars into forty-two cents.
+
+## 8 — The bias gap
+And the bias itself? Drop the dead pools, and the average jumps by three hundred and four percentage points. One thousand two hundred and forty percent becomes one thousand five hundred and forty-four. That gap is the size of the lie most backtests tell.
+
+## 9 — Limits
+The honest limits. This is a stated sample, not a full census. The oldest pools under-represent deaths. There is no historical liquidity data. And the seven-day average is a measurement artifact, not a return. This is a paper simulation, not a promise of profit.
+
+## 10 — Close
+The code, the data, and the full results are public on GitHub. Data by CoinGecko.
